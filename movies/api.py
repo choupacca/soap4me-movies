@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import time
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
@@ -35,15 +36,22 @@ def positive(value):
     return int(s) if s.isascii() and s.isdigit() and len(s) <= 10 and 0 < int(s) < 2**31 else None
 
 
+def succeeded(data):
+    # JSON true, numeric 1 and string "1". Never treat a nonempty "0" as success.
+    return isinstance(data, dict) and data.get("ok") in (True, 1, "1")
+
+
 class Client:
-    def __init__(self, store, login, password, log):
+    def __init__(self, store, login, password, log, user_agent):
         self.store = store
         self.login = login
         self.password = password
         self.log = log
         self.account = hashlib.sha256(login.encode()).hexdigest()
+        self.login_retry = "login_retry:" + self.account
         self.jar = CookieJar()
         self.opener = build_opener(NoRedirect(), HTTPCookieProcessor(self.jar))
+        self.opener.addheaders = [("User-Agent", user_agent)]
         session = store.get("session") or {}
         self.token = None
         if session.get("account") == self.account and session["until"] > time.time():
@@ -60,6 +68,12 @@ class Client:
             cookies.append(data)
         self.store.put("session", dict(account=self.account, token=self.token,
                                        until=self.until, cookies=cookies))
+
+    def _login_failed(self, code, reason):
+        # Only pass fixed diagnostic labels, never an API error string.
+        self.log(f"login={reason}")
+        self.store.put(self.login_retry, time.time() + 60)
+        raise Problem(code, reason) from None
 
     def _request(self, event, path, form=None):
         if self.store.get("retry", 0) > time.time():
@@ -80,15 +94,19 @@ class Client:
             if status == 429:
                 self.store.put("retry", retry_time(exc.headers.get("Retry-After", "").strip()))
                 raise Temporary(30015) from None
-            if status == 401 or (event == "login" and status == 403):
+            if event == "login" and status in (401, 403):
+                self._login_failed(30027, f"HTTP {status}")
+            if status == 401:
                 self.store.put("session", None)
-                if event == "login":
-                    self.store.put("retry", time.time() + 60)
                 raise Problem(30012) from None
             if status == 408 or 500 <= status < 600:
                 raise Temporary(30014) from None
             raise Problem(30013 if status == 403 else 30016) from None
-        except (OSError, HTTPException, ValueError):
+        except ValueError:
+            if event == "login":
+                self._login_failed(30029, "JSON")
+            raise Temporary(30014) from None
+        except (OSError, HTTPException):
             raise Temporary(30014) from None
         finally:
             elapsed = int(1000 * (time.monotonic() - started))
@@ -102,17 +120,21 @@ class Client:
             raise Problem(30011)
         if self.token:
             return
+        remaining = self.store.get(self.login_retry, 0) - time.time()
+        if remaining > 0:
+            raise Problem(30028, math.ceil(remaining))
         result = self._request("login", "/auth/", dict(login=self.login, password=self.password))
-        if not isinstance(result, dict):
-            raise Problem(30016)
+        if not succeeded(result):
+            if isinstance(result, dict) and result.get("ok") in (False, 0, "0"):
+                self._login_failed(30027, "ok=0")
+            self._login_failed(30029, "ok")
         token = result.get("token")
-        if str(result.get("ok")) != "1" or not isinstance(token, str) or not token.strip():
-            self.store.put("retry", time.time() + 60)
-            raise Problem(30012)
-        self.token = token
+        if not isinstance(token, str) or not token.strip():
+            self._login_failed(30029, "token")
         self.until = positive(result.get("till")) or int(time.time()) + 86400
         if self.until <= time.time():
-            raise Problem(30012)
+            self._login_failed(30030, "till")
+        self.token = token
         self._save()
 
     def family(self):
@@ -138,7 +160,7 @@ class Client:
     def switch(self, fid):
         data = (self._request("select", f"/family/set/{fid}/", {"fid": fid}) if fid
                 else self._request("unset", "/family/unset", {}))
-        if not isinstance(data, dict) or str(data.get("ok")) != "1" or self.family()[1] != fid:
+        if not succeeded(data) or self.family()[1] != fid:
             raise Problem(30017)
 
     def catalog(self):

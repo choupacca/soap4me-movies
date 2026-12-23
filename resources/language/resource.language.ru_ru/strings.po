@@ -54,8 +54,8 @@ msgid "Enter your login and password in settings."
 msgstr "Укажите логин и пароль в настройках."
 
 msgctxt "#30012"
-msgid "Session expired or login rejected. Check your credentials before trying again."
-msgstr "Сессия истекла или вход отклонён. Проверьте данные перед новой попыткой."
+msgid "Session expired (HTTP 401). Repeat the action to sign in again."
+msgstr "Сессия истекла (HTTP 401). Повторите действие для нового входа."
 
 msgctxt "#30013"
 msgid "The service denied this operation."
@@ -112,3 +112,19 @@ msgstr "Kodi использует доступные данные. Они мог
 msgctxt "#30026"
 msgid "Operation failed. Check local storage and Kodi compatibility."
 msgstr "Операция не выполнена. Проверьте локальное хранилище и совместимость Kodi."
+
+msgctxt "#30027"
+msgid "Soap4.me declined sign-in ({}). Check your login and password. Wait 60 seconds before retrying."
+msgstr "Soap4.me отклонил вход ({}). Проверьте логин и пароль. Повторить попытку можно через 60 секунд."
+
+msgctxt "#30028"
+msgid "Sign-in is paused. Try again in {} s."
+msgstr "Вход временно приостановлен. Повторите попытку через {} с."
+
+msgctxt "#30029"
+msgid "Unexpected sign-in response ({}). Try again in 60 seconds."
+msgstr "Не удалось прочитать ответ при входе ({}). Повторите попытку через 60 секунд."
+
+msgctxt "#30030"
+msgid "The access period has already ended ({}). Check the device clock and subscription. Retry in 60 seconds."
+msgstr "Полученный срок доступа уже истёк ({}). Проверьте часы устройства и подписку. Повторите попытку через 60 секунд."

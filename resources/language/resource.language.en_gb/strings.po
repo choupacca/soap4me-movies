@@ -54,7 +54,7 @@ msgid "Enter your login and password in settings."
 msgstr ""
 
 msgctxt "#30012"
-msgid "Session expired or login rejected. Check your credentials before trying again."
+msgid "Session expired (HTTP 401). Repeat the action to sign in again."
 msgstr ""
 
 msgctxt "#30013"
@@ -111,4 +111,20 @@ msgstr ""
 
 msgctxt "#30026"
 msgid "Operation failed. Check local storage and Kodi compatibility."
+msgstr ""
+
+msgctxt "#30027"
+msgid "Soap4.me declined sign-in ({}). Check your login and password. Wait 60 seconds before retrying."
+msgstr ""
+
+msgctxt "#30028"
+msgid "Sign-in is paused. Try again in {} s."
+msgstr ""
+
+msgctxt "#30029"
+msgid "Unexpected sign-in response ({}). Try again in 60 seconds."
+msgstr ""
+
+msgctxt "#30030"
+msgid "The access period has already ended ({}). Check the device clock and subscription. Retry in 60 seconds."
 msgstr ""

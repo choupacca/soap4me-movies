@@ -64,6 +64,9 @@ class PluginTests(unittest.TestCase):
         self.addon = Mock()
         main.xbmcaddon.Addon.return_value = self.addon
         self.addon.getLocalizedString.side_effect = str
+        self.addon.getAddonInfo.side_effect = {
+            "id": "plugin.video.soap4.me.movies", "version": "0.1.0", "profile": directory.name
+        }.get
         self.addon.getSettingInt.return_value = 0
         self.addon.getSettingBool.return_value = False
         self.credentials = dict(login="private-login", password="private-password")
@@ -335,9 +338,9 @@ class PluginTests(unittest.TestCase):
         self.run_url(ROOT + "profile/", (302, {}, {"Location": "https://other.invalid"}))
         self.error(30016)
         self.run_url(ROOT + "profile/", {"ok": 0})
-        self.error(30012)
+        self.error(30027)
         self.run_url(ROOT + "profile/")
-        self.error(30015)
+        self.error(30028)
         self.assertEqual(len(self.requests), 2)
 
     def test_play_fresh_stream_optional_isa_and_safe_logs(self):
@@ -418,3 +421,79 @@ class PluginTests(unittest.TestCase):
         self.assertIn("player=started", logs)
         self.assertIn("player=av", logs)
         self.assertFalse(self.requests)
+
+    def test_boolean_success_login_and_switch_then_sync(self):
+        self.dialog.select.return_value = 1
+        self.run_url(ROOT + "profile/", dict(LOGIN, ok=True), FAMILY, {"ok": True}, SELECTED)
+        self.assertEqual(self.state("profile")["fid"], 7)
+        self.run_url(ROOT + "sync/", SELECTED, MOVIES)
+        self.assertFalse(self.dialog.ok.called)
+        self.assertEqual(self.calls[-1][0], "VideoLibrary.SetSourceContent")
+        self.assertEqual(len(self.requests), 6)
+
+    def test_kodi_client_identity_and_form_encoding(self):
+        from urllib.parse import parse_qs
+
+        self.credentials.update(login="alex+тест@example.invalid", password=" Пароль&=+% ")
+        self.run_url(ROOT + "profile/", dict(LOGIN, ok="1"), FAMILY)
+        req = self.requests[0]
+        self.assertEqual(req.get_header("User-agent"), "Kodi: plugin.video.soap4.me.movies v0.1.0")
+        self.assertEqual(req.get_header("Content-type"), "application/x-www-form-urlencoded")
+        self.assertEqual(parse_qs(req.data.decode()), {k: [v] for k, v in self.credentials.items()})
+        self.assertNotIn("Пароль", str(kodi.log.call_args_list))
+
+    def test_sign_in_failure_reports_only_safe_reason(self):
+        self.addon.getLocalizedString.side_effect = lambda n: str(n) + " {}"
+        for reply, code, reason in [
+                ((401, {}, {}), 30027, "HTTP 401"),
+                ((403, {}, {}), 30027, "HTTP 403"),
+                ({"ok": False}, 30027, "ok=0"),
+                ({"ok": "0", "token": "private-token"}, 30027, "ok=0"),
+                ({"ok": "private-value", "error": "private-detail"}, 30029, "ok"),
+                ({"ok": True, "token": " "}, 30029, "token"),
+                (b"private-not-json", 30029, "JSON"),
+                (dict(LOGIN, till=self.clock - 1), 30030, "till")]:
+            with self.subTest(reason=reason):
+                self.run_url(ROOT + "profile/", reply)
+                self.assertEqual(self.dialog.ok.call_args.args[1], f"{code} {reason}")
+                self.assertIsNone(self.state("session"))
+                self.assertIsNone(self.state("profile"))
+                self.assertNotIn("private-", str(self.dialog.mock_calls) + str(kodi.log.mock_calls))
+                self.clock += 60
+        self.dialog.select.assert_not_called()
+        self.assertEqual(len(self.requests), 8)
+
+    def test_login_pause_counts_down_without_extending_or_repeating(self):
+        self.addon.getLocalizedString.side_effect = lambda n: str(n) + " {}"
+        self.run_url(ROOT + "profile/", {"ok": 0})
+        self.clock += 12.5
+        self.run_url(ROOT + "profile/")
+        self.assertEqual(self.dialog.ok.call_args.args[1], "30028 48")
+        self.assertEqual(len(self.requests), 1)
+        self.clock += 47.5
+        self.run_url(ROOT + "profile/", LOGIN, FAMILY)
+        self.assertEqual(len(self.requests), 3)
+        self.assertEqual(self.state("profile")["fid"], 0)
+
+    def test_login_pause_is_per_account_but_rate_limit_covers_all(self):
+        self.run_url(ROOT + "profile/", (403, {}, {}))
+        self.credentials["login"] = "other"
+        self.run_url(ROOT + "profile/", (429, {}, {"Retry-After": "120"}))
+        self.error(30015)
+        self.clock += 61
+        self.credentials["login"] = "private-login"
+        self.run_url(ROOT + "profile/")
+        self.error(30015)
+        self.assertEqual(len(self.requests), 2)
+        self.clock += 59
+        self.run_url(ROOT + "profile/", LOGIN, FAMILY)
+        self.assertEqual(self.state("profile")["fid"], 0)
+
+    def test_switch_false_does_not_confirm_or_start_sync(self):
+        self.dialog.select.return_value = 1
+        self.run_url(ROOT + "profile/", LOGIN, FAMILY, {"ok": False})
+        self.error(30017)
+        self.assertIsNone(self.state("profile"))
+        self.run_url(ROOT + "sync/")
+        self.error(30017)
+        self.assertEqual(len(self.requests), 3)

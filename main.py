@@ -142,7 +142,8 @@ def main(argv):
                     xbmcplugin.endOfDirectory(handle, succeeded=False)
                 return
 
-            client = Client(store, login, password, log)
+            agent = f"Kodi: {addon.getAddonInfo('id')} v{addon.getAddonInfo('version')}"
+            client = Client(store, login, password, log, agent)
             if path == library.ROOT + "profile/" and not params:
                 choose(client, store, strings)
                 return
@@ -184,7 +185,8 @@ def main(argv):
             else:
                 xbmcplugin.endOfDirectory(handle, succeeded=False)
         if not action:
-            xbmcgui.Dialog().ok(NAME, strings(code))
+            values = exc.args[1:] if isinstance(exc, Problem) else ()
+            xbmcgui.Dialog().ok(NAME, strings(code).format(*values))
 
 
 if __name__ == "__main__":

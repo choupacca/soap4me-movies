@@ -6,7 +6,7 @@ from contextlib import contextmanager
 
 
 class Problem(Exception):
-    """The argument is a localized message ID, never a server response."""
+    """Localized message ID and optional safe arguments, never a server response."""
 
 
 class Temporary(Problem):
