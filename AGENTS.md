@@ -1,8 +1,9 @@
 # Soap4.me Movies
 
-- Новый код под MIT. Изучайте контракты и первоисточники. Реализацию, тесты и ресурсы сторонних клиентов не переносите.
-- KISS и YAGNI. Сохраняйте работающие сценарии. Только фильмы, Kodi 22+, штатные интерфейсы Kodi. Ограничение MVP — ручной импорт до десяти фильмов.
-- Снижайте нагрузку на Soap4.me. Каталог храните минимум час, описания запрашивайте только для недостающих полей выборки или запуска. Без фоновых опросов, повторных запусков и вымышленных параметров.
-- Не отправляйте историю, позиции и избранное. Не храните ссылки потоков. Не журналируйте ответы, адреса, cookie, токены и пароли. Проверяйте TLS и соблюдайте Retry-After.
-- Разделяйте профили. Не редактируйте базы Kodi и чужие записи. Не запускайте глобальную очистку, сканирование всей библиотеки или автоматическую публикацию.
-- Для изменений добавляйте офлайн-тесты и уточняйте документацию, включая число запросов и уровень подтверждения. Проверки из корня — `python3 -m unittest discover -s tests -v`, `python3 build.py` и `git diff --check`. Живой API в автотестах запрещён.
+- Keep the project original and MIT-licensed. Study API contracts without copying third-party code, tests or assets.
+- KISS and YAGNI. Preserve working scenarios. Support movies only on Kodi 22+. Use the native library and manual full-catalog sync. Keep existing plugin URLs stable.
+- Minimize Soap4.me load. Cache the catalog for at least one hour. Never fetch descriptions in bulk. No polling, launch retries or invented API parameters.
+- Keep watch history, resume points and favorites local. Never store stream URLs or log response bodies, credentials, cookies, tokens or URLs. Verify TLS and respect Retry-After.
+- Isolate profiles. Do not edit Kodi databases, unrelated records or global settings. No global library scan, cleanup or automatic publication.
+- Write documentation, code comments and commit messages in English. Maintain English and Russian UI translations. Document request counts, evidence and limitations.
+- Test offline with `python3 -m unittest discover -s tests -v`, `python3 build.py` and `git diff --check`. Never contact the live service in automated tests.

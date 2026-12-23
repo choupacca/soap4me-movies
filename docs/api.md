@@ -1,51 +1,44 @@
-# Контракт Soap4.me и стоимость запросов
+# Soap4.me API and request budget
 
-Публичной спецификации с гарантиями полей, лимитов и совместимости зеркал в изученных материалах нет. Базовый адрес нового клиента — `https://api.soap4.me/v2`. Автотесты работают только с синтетическими ответами.
+The client uses `https://api.soap4.me/v2`. We found no public guarantee of response formats, quotas or mirror compatibility. The implementation uses the [prior API notes](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/api.md), [cache research](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/api-cache.md) and [open questions](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/roadmap.md) as evidence. Tests use synthetic responses only.
 
-## Что известно
+## Device observations
 
-**Ручные наблюдения пользователя в предыдущем проекте.** На Google TV с Kodi 21.2 работали семейные профили на хосте Kodi, загрузка списка фильмов, постеры и воспроизведение части фильмов. Подробная информация иногда появлялась только после запуска. Среди проверенных пользователем фильмов сбои совпадали с наличием UHD на сайте. Это полезный критерий тестовой выборки. Причина сбоя и фактические параметры потока на устройстве неизвестны.
+On Google TV the original project could load profiles, movies and posters. Some films with UHD variants failed to start. On Kodi 22 the first Movies ZIP reported an ambiguous sign-in error. An offline test reproduced a rejection of JSON `true` with a token. The next ZIP accepted that flag and supplied a Kodi User-Agent. The user confirmed login and a ten-film import with metadata. We do not know which change resolved login on the device. See [testing](testing.md) for playback results.
 
-**Первый запуск на Kodi 22.** Пользователь установил 0.1.0 и получил сообщение об истёкшей сессии или отклонённом входе при выборе профиля. При повторе появилась пауза. По этим сообщениям нельзя узнать статус HTTP или формат ответа. До подтверждения профиля синхронизация закрыта.
+## Requests implemented
 
-**Контракт по коду клиентов.** За основу исследования взяты [справка Kodi](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/api.md), [политика кэша](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/api-cache.md) и [открытые вопросы](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/roadmap.md). Ниже перечислены все обращения нового аддона. Формы POST кодируются как `application/x-www-form-urlencoded`.
-
-| Метод | Когда и что передаём | Что проверяем |
+| Method | When | Response checks |
 | --- | --- | --- |
-| POST `/auth/` | Нет действующей сессии. Поля `login` и `password` | `ok=1`, непустой `token`, срок `till` в секундах Unix при наличии |
-| GET `/family/` | Выбор, проверка после смены, начало синхронизации и запуска | Список `family` с положительными `fid` и именами. `selected` содержит известный `fid` или явно равен `null` |
-| POST `/family/set/{fid}/` | Только явный выбор из списка, форма `fid` | `ok=1`, затем совпадение в GET |
-| POST `/family/unset` | Выбор «Без профиля», пустая форма, без конечного слеша | `ok=1`, затем `selected: null` |
-| GET `/movies/` | Ручной импорт при отсутствии или истечении кэша | Массив фильмов. Нужны положительный `id` и хотя бы одно название |
-| GET `/movies/description/{id}/` | Недостающие поля выборки или каждый запуск | Объект, совпадение ID при наличии. Для просмотра нужен свежий `stream_url` |
+| POST `/auth/` | No reusable session. Form fields `login` and `password` | Success flag, nonempty string `token` and optional Unix time `till` |
+| GET `/family/` | Profile selection, switch confirmation, manual sync and playback | `family` array with positive `fid` values, `selected` containing a known ID or explicit `null` |
+| POST `/family/set/{fid}/` | User selects an existing profile. Form field `fid` | Success followed by matching GET |
+| POST `/family/unset` | User selects No profile. Empty form and no trailing slash | Success followed by `selected: null` |
+| GET `/movies/` | Manual sync with missing or expired catalog | Array with at least one usable movie. A positive ID and a title are required |
+| GET `/movies/description/{id}/` | Playback only | Object with a matching ID if present and a fresh `stream_url` |
 
-Клиент объявляет в `User-Agent` Kodi, собственный ID и версию из манифеста. Такой формат используют [прежний клиент Kodi](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L586-L591) и [soap4me-proxy](https://github.com/eschava/soap4me-proxy/blob/dadcffc8199b138dd7aa30f088c5b0775c364a2a/service.py#L347-L355). Обязательность заголовка на сервере не установлена.
+Forms use `application/x-www-form-urlencoded`. The client identifies Kodi, its own add-on ID and version in User-Agent, following the [earlier Kodi client](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L586-L591) and [soap4me-proxy](https://github.com/eschava/soap4me-proxy/blob/dadcffc8199b138dd7aa30f088c5b0775c364a2a/service.py#L347-L355). Server enforcement is unknown. The success checks accept `1`, `"1"` and `true`, consistent with [Kodi](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L843-L857) and [Soap4Samsung](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L347-L354). The [original Kodi plugin](https://github.com/Soap4me/Kodi/blob/571d6125a1a7473427f223de77c7efa08d378a1a/addon.py#L369-L415) documents token and cookie handling. The [earlier movie implementation](https://github.com/choupacca/Kodi/blob/cf89370e796d43a59341d873535d980748408940/addon.py#L1071-L1298) uses the description endpoint for playback.
 
-При входе и смене профиля допускаются числовая единица, строка `"1"` и логическое `true`. [Ранее в Kodi](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L843-L857) и [в Soap4Samsung](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L347-L354) проверка также допускает логическое значение. В исходной сборке 0.1.0 преобразование `true` в строку давало `"True"`, из-за чего аддон отвергал даже ответ с токеном. Сбой воспроизведён офлайн. Какой именно ответ пришёл на телевизоре, неизвестно.
+The client sends `X-API-TOKEN` and matching cookies after login. It skips a separate auth check. If `till` is unavailable, the local lifetime is one day. HTTP 401 on a session invalidates it. A later manual action can log in. HTTP 403 on another operation leaves the session intact. Rejected or malformed login responses and expired access impose a 60-second pause for the same login. HTTP 429 pauses requests across logins in the current Kodi profile using Retry-After in seconds or HTTP-date format, with a 60-second fallback. Standard TLS verification, a 12-second socket timeout and disabled redirects apply to API calls. Requests are never automatically repeated.
 
-В запросах после входа клиент передаёт `X-API-TOKEN` и подходящие cookie сессии. Отдельной проверки `/auth/check/` нет. При отсутствии распознанного `till` локальный предел составляет сутки. HTTP 401 отменяет сессию. Следующая явная операция сможет выполнить вход. HTTP 403 операции оставляет сессию действительной. При отказе, неожиданном ответе входа или истёкшем сроке доступа повторный вход с тем же логином блокируется на 60 секунд. Диалог показывает остаток времени. Повторные нажатия не продлевают паузу. Таймаут сетевой операции — 12 секунд, проверка сертификатов стандартная, HTTP-перенаправления API запрещены. При 429 клиент прекращает запросы и сохраняет паузу `Retry-After` (секунды либо HTTP-дата, запасной интервал 60 секунд). Ограничение HTTP 429 общее для всех логинов в профиле Kodi. Нет циклов повторов.
+## Fields and limits of evidence
 
-## Поля и достоверность
+- [Samsung family operations](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L410-L440) illustrate `{"family":[{"fid":"7","name":"Home"}],"selected":{"fid":7}}`. An empty list with explicit `selected: null` is valid. Missing selection, unknown IDs and network errors do not establish an empty profile.
+- [English](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/en.js#L225-L226) and [Russian](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/ru.js#L220-L221) tvOS localizations use `title` and `title_ru`. English preference falls back to `title_original` then `title_ru`. Russian falls back to `title` then `title_original`. Original language may vary. Only an actual original is passed as original title.
+- [tvOS requests](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/request/soap.js#L499-L514), [cast and ratings](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/routes/movie.js#L327-L409), [playback](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/routes/movie.js#L570-L581) and the [Samsung catalog](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/catalog.js#L32-L139) illustrate fields on related hosts. The client retains `year`, `description_ru` or `description`, `covers.big` or `small` without query or fragment, `genres`, `countries`, `actors`, `directors`, `runtime`, `franchise`, and ratings with votes for IMDb, Kinopoisk and Soap. Numeric runtime is interpreted as seconds and colon notation as hours and minutes with optional seconds. Confirm units on the device.
+- [Samsung's HLS workflow](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/docs/API.md#L319-L361) uses website access and AVPlay. Kodi receives a single stream URL. A `4k` flag and known `qualities` labels are hints. Stable program numbers, direct URLs per quality, server pagination and incremental updates remain unconfirmed. No HTML scraping, manifest rewriting or speculative parameters are used.
 
-- [Исходный клиент Kodi](https://github.com/Soap4me/Kodi/blob/571d6125a1a7473427f223de77c7efa08d378a1a/addon.py#L369-L415) показывает механизм авторизации. [Прежняя реализация фильмов](https://github.com/choupacca/Kodi/blob/cf89370e796d43a59341d873535d980748408940/addon.py#L1071-L1298) связывает описание с запуском.
-- [Soap4Samsung](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L410-L440) показывает семейные методы. Пример ответа — `{"family":[{"fid":"7","name":"Дом"}],"selected":{"fid":7}}`. Пустой список с `selected: null` валиден. Отсутствие поля, неизвестный ID и ошибка связи не подтверждают отсутствие профилей.
-- В [английской](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/en.js#L225-L226) и [русской](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/ru.js#L220-L221) локализациях tvOS используются `title` и `title_ru`. Оригинал `title_original` может быть на любом языке. Приоритеты MVP — `title → title_original → title_ru` и `title_ru → title → title_original`. В отдельное поле оригинала попадает только реальный оригинал.
-- [Запросы tvOS](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/request/soap.js#L499-L514), [участники и оценки](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/routes/movie.js#L327-L409), [запуск](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/routes/movie.js#L570-L581) и [каталог Samsung](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/catalog.js#L32-L139) помогают интерпретировать поля. Хосты клиентов различаются.
-- Сохраняются `year`, `description_ru` или `description`, `covers.big` или `small` без параметров запроса и фрагмента, `genres`, `countries`, `actors`, `directors`, `runtime`, `franchise` и пары `*_rating` / `*_votes` для IMDb, Кинопоиска и Soap. Числовая длительность трактуется как секунды, запись с двоеточиями как часы и минуты с необязательными секундами. Единицы и форматы нужно сверить на устройстве. Статусы, личные отметки, позиции и URL видео отбрасываются.
-- [Samsung описывает HLS для AVPlay](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/docs/API.md#L319-L361) через страницу сайта. Флаг `4k` и знакомые метки `qualities` используются только для выборки. Связь меток с независимыми URL, кодеками, причинностью сбоя UHD, серверная пагинация и инкрементальная загрузка **не подтверждены**. Параметры качества, страницы и разбора HTML в клиенте отсутствуют.
+## Requests per action
 
-## Бюджет на одно действие
+With a valid session, the count is independent of the number of movies. Add one POST when login is needed. The counts exclude Kodi artwork retrieval, ISA manifests and media traffic.
 
-Числа относятся к v2 с действующей сессией. При необходимости входа прибавляется один POST. Сетевые запросы Kodi за изображениями и видеоданными сюда не входят.
-
-| Действие | Запросы |
+| Action | API calls |
 | --- | ---: |
-| Открыть аддон, просмотреть медиатеку, сканировать готовый источник, проверить путь или обновить карточку из снимка | 0 |
-| Подтвердить текущий профиль / изменить на другой | 1 / 3 |
-| Первый импорт | 1 семейный + 1 каталог + 0–10 описаний = 2–12 |
-| Повторить с полным кэшем до истечения часа | 1 семейный |
-| После часа, описания ещё действительны | 2 |
-| Запустить фильм | 1 семейный + 1 описание = 2 |
-| Пауза, перемотка, остановка, избранное, фоновый режим | 0 |
+| Open the add-on, read status, browse Kodi, scan the committed snapshot, check existence or refresh a card | 0 |
+| Confirm current profile / switch to another | 1 / 3 |
+| First sync or refresh after one hour | 2 (family and catalog) |
+| Repeat within the hour, including expansion of a fresh legacy catalog | 1 (family) |
+| Start a movie | 2 (family and description) |
+| Pause, seek, stop, mark watched or add to favorites | 0 |
 
-Первый путь от чистой установки до задания на сканирование стоит 4–14 запросов с подтверждением текущего профиля, 6–16 со сменой. Ошибка может сократить серию. Успешная проверка неполного описания запоминается на сутки. После ошибки незавершённое обогащение возможно при следующей ручной синхронизации, включая повтор до истечения часа. Во время паузы после 429 обращения к API отсутствуют.
+From a fresh install to the first scan request, expect four calls with the current profile or six when switching. No sync fetches individual descriptions. Failures can shorten the sequence. A pending rate limit prevents network requests.

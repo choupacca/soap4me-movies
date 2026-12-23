@@ -1,54 +1,51 @@
-# Проверка
+# Testing
 
-## Офлайн
+## Offline checks
 
-Из корня репозитория в Python 3 со стандартной библиотекой выполните
+Run from the repository root with Python 3 and the standard library.
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 -m compileall -q main.py movies tests build.py
 python3 build.py
 python3 -m zipfile -t dist/plugin.video.soap4.me.movies-0.1.0.zip
+python3 -m tests.benchmark 10000
 git diff --check
 ```
 
-Тесты вызывают точку входа с аргументами Kodi. Вместо Kodi работают имитаторы интерфейсов, JSON-RPC и событий. HTTPS-обработчик urllib получает синтетические ответы, DNS и соединения заблокированы в сценариях входа. CookieJar и временное хранилище настоящие. Контрольные случаи включают срок сессии, 401/403/429, таймауты, отсутствие полей, исчерпание бюджета описаний, неизменность путей, чужие записи, подтверждение профиля, повторный запуск, отсутствие секретов в логах, настройки и воспроизводимость ZIP.
+Tests invoke the plugin entry point with synthetic responses and a temporary SQLite database. Kodi APIs and JSON-RPC are simulated. The HTTPS handler is replaced, and socket connections and DNS are blocked in entry-point tests. Coverage includes old snapshot migration, duplicate IDs, missing movies, the one-hour boundary, stale reads, profile changes, password encoding, 401/403/429, offline status during scans, scoped library counts, playback modes, redaction and ZIP reproducibility. The 10,000-movie path test substitutes lightweight list items. No live Soap4.me traffic or actual Kodi scans take place.
 
-Это проверка контракта на стороне Python. Она не исполняет C++ сканера, интерфейс телевизора или декодер. Ни один успешный тест не считается подтверждением просмотра на Kodi 22.
+## Synthetic load
 
-## Ручная приёмка на Kodi 22
+The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization and storage, then iterates the cached rows. A warm run still checks the family profile using a fixture. The expired run simulates a fetch after one hour. All measurements below are from one development machine.
 
-1. Создать тестовый профиль с отдельной информацией о медиа и чистыми настройками. Записать версию Kodi, платформу и версию ISA. Установить ZIP по [README](../README.md). Убедиться, что **Local information only** включён.
-2. Ввести данные и подтвердить профиль через настройки. Проверить отмену диалога и явный вариант «Без профиля». Для реальной смены учитывать, что выбор может повлиять на другие клиенты.
-3. Запустить синхронизацию, дождаться завершения в Kodi. При достаточном каталоге проверить десять уникальных фильмов в **Фильмы → Названия**. Проверить поиск, сортировку, жанры и карточку. Сопоставить оригинал, описание, год, постер, страны, актёров, режиссёров, длительность и оценки с имеющимися сведениями. Для коллекций проверить настройку показа наборов из одного фильма.
-4. Запустить фильм, остановить после нескольких минут, добавить в избранное. Повторить импорт на русском. Сравнить число записей, пути, историю, продолжение просмотра и избранное. Проверить штатное обновление карточки. Сервис не должен получать записи статусов.
-5. Отключить сеть после успешной синхронизации. Проверить открытие локальных карточек, повторный импорт с предупреждением и контролируемый отказ запуска. После восстановления сети попробовать снова вручную. Не провоцировать 429 или отказ входа на сервисе.
-6. При смене профиля извне проверить блокировку запуска. Подтвердить прежний выбор. В другом изолированном профиле Kodi выполнить отдельный импорт и проверить отсутствие общей истории. В тестовой базе с посторонним фильмом проверить отказ импорта при включённой группировке версий и сохранность записи после отключения группировки и импорта.
+| Cards | JSON | SQLite | Cold prepare | Warm prepare | Expired prepare | Cold snapshot read |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 1.30 MiB | 1.34 MiB | 65 ms | 1 ms | 51 ms | 8 ms |
+| 5,000 | 6.51 MiB | 6.61 MiB | 343 ms | 2 ms | 275 ms | 37 ms |
+| 10,000 | 13.02 MiB | 13.20 MiB | 658 ms | 4 ms | 447 ms | 74 ms |
 
-## Если не открывается выбор профиля
+Each size used 2, 1 and 2 simulated requests respectively, with zero description calls. The benchmark excludes network time, artwork, Kodi list construction, JSON-RPC, actual media database writes and playback. It cannot predict total sync time on Google TV.
 
-После обновления ZIP сохраните настройки кнопкой **ОК**, снова откройте их и нажмите **Выбрать семейный профиль**. Перезапуск Kodi и очистка данных не требуются. Пауза предыдущей сборки может сохраниться до истечения её срока.
+## Reported on Google TV
 
-| Подсказка в диалоге | Что произошло |
-| --- | --- |
-| Отказ при входе с `HTTP 401`, `HTTP 403` или `ok=0` | Сервис отклонил запрос входа. Причина отказа может требовать уточнения. |
-| Неожиданный ответ с `JSON`, `ok` или `token` | Не распознан JSON, признак успеха или отсутствует непустой токен. |
-| `till` | Срок доступа уже прошёл по часам устройства. Проверить дату, время и подписку. |
-| Пауза с числом секунд | Локальная защита от частых входов. Нового запроса не было. |
-| Сессия истекла, `HTTP 401` | Выполненный с токеном запрос отклонён. Следующее ручное действие сможет создать новую сессию. |
+The ten-movie build installed on Kodi 22. The first attempt failed during sign-in. After the login fix the user confirmed family selection, native import, artwork, cast and detailed cards. Eight of ten movies started via the native player, including three of five with UHD. The two failures had UHD options. A 5120 kbps global limit did not help. On one tested title program 1 was SD HEVC, 2/3 were 720p AVC/HEVC, 4/5 were 1080p AVC/HEVC and 6/7 were UHD AVC/HEVC. Program 0 did not start. Do not infer universal numbering from this observation.
 
-Для отчёта достаточно точного текста первого диалога. При наличии журнала можно сообщить только статус и длительность `api=login` и `api=family` с префиксом аддона. Не передавайте учётные данные или содержимое ответа.
+With ISA installed and enabled, Ask quality offered a stream picker. One previously failing movie started promptly at HEVC 720p and at the top quality. Adaptive began at 720p and moved to UHD. The native Select Program menu disappeared. Full ten-film ISA coverage and the original cause of the failures remain unverified.
 
-## Диагностика Google TV
+## Full-catalog acceptance on Kodi 22
 
-Для одного фильма с UHD и одного без него сравнить обычный запуск с запуском при включённой опции ISA. Выбирать фильмы по тому, что показывает сервис. Значение `uhd_hint=None` означает, что каталог не дал достаточно данных. Если `adaptive=False` в обеих попытках, сравнения двух механизмов не произошло.
+1. Use a dedicated test library. Upgrade over the original installation without deleting data. Check **Add-on status** before syncing. Record the profile, catalog and imported counts, database size and last update. Before the first new sync a legacy profile may show its ID.
+2. Run **Sync all movies to the library** once. Time the interval from selection to Kodi finishing the scan. Check status again after completion. Compare the counts, verify the original URLs still work, and inspect one newly added movie with and without UHD. Check artwork, actors, genre, set, title, ratings and runtime. A sparse card should gain available missing fields after playback and a local **Information → Refresh**.
+3. Start a movie, stop after several minutes, add a favorite and mark another watched locally. Sync again within an hour. Confirm stable counts, favorites, watch status, positions and Recently added dates. Try a language change separately. The add-on must not send personal marks or positions.
+4. On the next manual refresh after one hour, check for new entries and the new fetch timestamp. Absent IDs stay in Kodi. Check continued library browsing during a network outage. Avoid deliberately triggering server rate limits.
+5. Check Adaptive, Ask quality and Kodi native on the same movies. Compare startup time, resolution, codec, seek, audio, subtitles and resume. Check one resolution cap. A global ISA limit may be stricter.
+6. Verify playback is blocked if the service profile changes elsewhere. Reconfirm the intended selection. In a separate test library verify a different viewer has independent history. A mixed library must refuse sync when automatic version grouping is enabled.
 
-| Что записать для каждой попытки | Как интерпретировать |
-| --- | --- |
-| Kodi, ISA, устройство, метка UHD, выбранный режим | Условия сравнения |
-| `api=family` и `api=description`, статус и `ms` | Задержка до получения ответа API |
-| `handoff`, `hls_suffix`, `adaptive` | Передача ссылки Kodi и запрошенный способ открытия |
-| `player=started`, `player=av`, `player=error` или `player=observation-ended` | Время после передачи. Конец наблюдения сам по себе не означает ошибку |
-| Изображение, звук, разрешение, кодек и декодер в информации плеера | Результат и возможное отличие вариантов потока |
+## Safe diagnostics
 
-Достаточно строк с префиксом `[Soap4.me Movies]` и наблюдений с экрана. Проверьте текст перед отправкой. Не прикладывайте полный журнал Kodi, сетевые дампы, плейлисты, URL, заголовки, пароли, cookie, токены и файлы настроек. Сторонние компоненты ведут собственные журналы.
+- **Sign-in.** Save settings and select the family profile. A login refusal shows HTTP 401, HTTP 403 or `ok=0`. Unexpected payloads show a safe field label. Check the device clock and subscription for `till`. Wait out the displayed pause before retrying.
+- **Import.** The `[Soap4.me Movies] sync` line gives retained entries queued, pre-scan Kodi count, actual API request count and milliseconds through queue submission. `listing ms` measures the local listing callback. Neither number measures the completed Kodi scan. Use the status dialog after the scanner stops.
+- **Playback.** Compare `api=family` and `api=description` duration against `handoff` and `player=started`, `av`, `error` or `observation-ended`. The handoff flags describe the requested player path. An observer timeout does not prove a player failure.
+
+Share only sanitized measurements or the first error dialog. Omit profile names, detailed Kodi logs, links, credentials, cookies, tokens, headers and playlists. Other components log independently.

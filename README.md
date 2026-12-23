@@ -1,34 +1,39 @@
 # Soap4.me Movies
 
-Самостоятельный видеоаддон для Kodi 22. Версия 0.1.0, `plugin.video.soap4.me.movies`, [MIT](LICENSE).
+Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular **Movies** library. Kodi handles search, filters, sorting, collections, favorites, watch history and resume points.
 
-Аддон добавляет до десяти фильмов из Soap4.me в штатный раздел **Фильмы**. Дальше работают поиск, сортировка, фильтры, коллекции, избранное, история и продолжение просмотра Kodi. Сериалы и перенос пользовательских отметок между Kodi и сервисом в MVP не входят.
+**0.1.0** · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
 
-**Состояние проверки.** Код и контракт сканера проверены офлайн по исходникам Kodi 22 Piers. Установка на Kodi 22 подтверждена пользователем. После [исправления входа](docs/testing.md#если-не-открывается-выбор-профиля) выбор профиля, первый импорт и воспроизведение на устройстве ещё предстоит проверить. Для пробы рекомендуется отдельный профиль Kodi с отдельной медиатекой.
+The first Google TV trial confirmed sign-in, family profiles, import of ten movies with artwork and metadata, and playback. The full catalog build still needs a device test. Try it in a separate Kodi profile first. A manual sync can add thousands of entries. The add-on has no bulk removal command.
 
-## Установка
+## Install or update
 
-1. Используйте Kodi 22 RC2 или новее с методом `VideoLibrary.SetSourceContent` и включённым штатным скрапером **Local information only** (`metadata.local`). Ранние сборки Piers могут отличаться.
-2. Соберите ZIP из корня проекта командой `python3 build.py`. Получится `dist/plugin.video.soap4.me.movies-0.1.0.zip`. Архив исходников GitHub для установки не подходит.
-3. Перенесите ZIP на устройство. В Kodi откройте **Дополнения → Установить из ZIP-файла** и выберите архив. Если требуется, на время установки разрешите неизвестные источники и затем верните прежнее значение.
+1. Use Kodi 22 RC2 or later with `VideoLibrary.SetSourceContent` and **Local information only** (`metadata.local`) enabled. Early Piers builds may lack the method.
+2. Run `python3 build.py` in the project root. Copy `dist/plugin.video.soap4.me.movies-0.1.0.zip` to the device.
+3. In Kodi choose **Add-ons → Install from zip file**. Select the built ZIP. If Kodi requires unknown sources, restore the previous setting after installation.
+4. For HLS playback install and enable **InputStream Adaptive 22** from the Kodi repository. The add-on uses the native player when ISA is unavailable.
 
-## Первый запуск
+Upgrading the ten-movie build? Install over it and keep your add-on data. Existing library URLs and saved metadata carry over. Only **Sync all movies to the library** expands the old sample. Do not delete `movies.db`. It also holds the library binding.
 
-1. В настройках **Soap4.me Movies** введите логин и пароль. Язык названий по умолчанию английский. Для русских названий выберите **Русский**.
-2. Нажмите **Выбрать семейный профиль**. Kodi сохранит настройки и закроет окно. Выберите профиль или **Без профиля**, в том числе для обычного аккаунта. Изменение выбора меняет активный профиль на стороне сервиса.
-3. Откройте видеоаддон и нажмите **Добавить выборку в «Фильмы» (до 10)**. Дождитесь окончания сканирования Kodi. Уведомление аддона означает, что Kodi принял задание.
-4. Откройте **Фильмы → Названия** и запустите фильм. Для проверки второго языка поменяйте настройку и повторите синхронизацию. Выбранные фильмы и их пути останутся прежними.
+## Use
 
-Если в базе уже есть посторонние фильмы, на время импорта отключите **Group the different versions of videos** в настройках медиатеки Kodi. Дождитесь конца сканирования перед восстановлением настройки. Аддон проверяет её, чтобы Kodi случайно не объединил фильм с вашей копией. Для пустой тестовой базы менять настройку не требуется.
+1. Enter your Soap4.me login and password in the add-on settings. Select **Select family profile**, then your profile or **No profile**. This action saves the settings. Changing the selection can change the active profile on the service.
+2. Choose **Movie title language** (English or Russian). Open the video add-on and select **Sync all movies to the library**. Wait for Kodi to finish scanning. The first notification only confirms the scan request.
+3. Open **Movies → Titles**. New entries appear in Kodi's **Recently added** according to their local import date. Repeating the sync keeps the same URLs and leaves missing films in the library.
+4. Open **Settings → Add-on status** inside the add-on to see the last confirmed profile, current catalog count, imported count for this source, local database size and last successful catalog fetch in local time. No Soap4.me requests are made for this dialog.
 
-**Одна медиатека — один зритель.** Для другого члена семьи создайте профиль Kodi с отдельной информацией о медиа и собственными настройками аддона. Выберите семейный профиль и запустите импорт в нём. Общая база с разными пользователями не поддерживается. Если активный профиль изменился на другом устройстве, подтвердите прежний выбор в настройках. Чужие фильмы аддон не удаляет.
+The catalog stays fresh for one hour. Repeating the action sooner reuses it. The scanner reads cached metadata without fetching individual descriptions. A sparse card may initially lack cast or plot. Playback fills missing cached fields from the response it already needs. Use **Information → Refresh** in Kodi to reload a card from the cache.
 
-Для сравнения плееров можно установить и включить InputStream Adaptive 22 и разрешить его в настройках аддона для ссылок `.m3u8`. По умолчанию используется VideoPlayer. Причина сбоев UHD на Google TV в предыдущем проекте пока неизвестна.
+**One viewer per library.** Use a separate Kodi profile with separate media information and add-on settings for another viewer. If unrelated movies already exist, turn off **Group the different versions of videos** in Kodi's library settings until the import finishes. This prevents accidental merging with other copies. The add-on never changes this setting.
 
-## Документация
+## Playback
 
-- [Запросы к сервису, бюджет и источники](docs/api.md)
-- [Сканер Kodi, границы профилей и воспроизведение](docs/architecture.md)
-- [Офлайн-проверки и сценарий для телевизора](docs/testing.md)
-- [Следующие этапы](docs/roadmap.md)
-- [Принципы разработки](AGENTS.md)
+- **Adaptive** is the default for `.m3u8` links. Choose Auto, 720p, 1080p or 2160p under **Maximum resolution**. ISA may select a lower quality and adapt while playing.
+- **Ask quality** lets ISA offer a choice of playable variants before playback.
+- **Kodi native** uses the built-in player without requesting ISA.
+
+The old ISA toggle is replaced by these modes. Check the mode after upgrading. No global setting changes, background updates or uploads of watched status, positions or favorites occur.
+
+## Documentation
+
+[API and request counts](docs/api.md) · [Architecture](docs/architecture.md) · [Test plan and measurements](docs/testing.md) · [Roadmap](docs/roadmap.md) · [Contributor guidance](AGENTS.md)

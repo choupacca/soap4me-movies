@@ -1,8 +1,18 @@
-# Следующие этапы
+# Roadmap
 
-1. **Приёмка на Kodi 22.** Пройти [ручной сценарий](testing.md). Проверить чистую установку, сканирование plugin URL, повторный импорт без дублей, сохранение локальных позиций и смену языка. Подтвердить границы профилей Kodi на Google TV.
-2. **Воспроизведение.** Сопоставить время API и плеера для UHD и обычного фильма в VideoPlayer и ISA 22. Уточнить реальные форматы потока и кодеки. Рассматривать ограничения качества только после воспроизводимого сравнения.
-3. **Данные и нагрузка.** Уточнить единицы длительности, поля постеров, рейтингов, качеств и франшиз по обезличенным наблюдениям. Измерить размер каталога, время чтения и фактическое число запросов. Выяснить, есть ли документированная пагинация или выдача изменений.
-4. **Решение о расширении.** До увеличения выборки определить правила обработки исчезнувших фильмов, обновления собственных карточек и отключения источника без риска для других записей. Video Versions рассматривать только при наличии отдельных стабильных вариантов.
+## Current trial
 
-Импорт всего каталога, расписание, обмен личными отметками и публикация требуют отдельного решения. Сериалы вне цели проекта.
+Measure manual full-catalog import on Google TV using [the device checklist](testing.md). Compare catalog coverage, Kodi's completed import count, database growth, scan duration and repeat imports. Check the two previous UHD failures in ISA modes. Keep a single viewer per library and leave disappeared movies in place.
+
+## Next stage — watched status
+
+Design opt-in synchronization of watched marks to avoid manual updates on the website. Start by confirming the API contract, the direction of changes, the treatment of pre-existing history and conflict behavior when two devices disagree. Require fresh profile verification before any write. Bound requests, handle failures without replaying the entire history and test with fixtures first.
+
+This build keeps all personal history local. Resume positions, favorites and accounts with multiple viewers in the same Kodi library require separate decisions.
+
+## After measurements
+
+- Compare metadata available in the catalog with playback details. Decide whether specific missing fields warrant an explicit refresh operation. Avoid large description sweeps.
+- Check automatic ISA installation from the official repository on a clean Google TV device before making it mandatory.
+- Investigate catalog pagination or incremental updates only if supported by evidence. Keep sync manual.
+- Consider Video Versions only if the service exposes distinct stable editions. No automatic cleanup or publication is planned.
