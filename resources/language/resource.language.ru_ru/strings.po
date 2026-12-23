@@ -1,0 +1,206 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Soap4.me Movies 0.1.0\n"
+"Language: ru_RU\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#30000"
+msgid "Soap4.me Movies"
+msgstr "Soap4.me Movies"
+
+msgctxt "#30001"
+msgid "Login"
+msgstr "Логин"
+
+msgctxt "#30002"
+msgid "Password"
+msgstr "Пароль"
+
+msgctxt "#30003"
+msgid "Select family profile"
+msgstr "Выбрать семейный профиль"
+
+msgctxt "#30004"
+msgid "Movie title language"
+msgstr "Язык названий фильмов"
+
+msgctxt "#30005"
+msgid "English"
+msgstr "Английский"
+
+msgctxt "#30006"
+msgid "Russian"
+msgstr "Русский"
+
+msgctxt "#30007"
+msgid "Add-on status"
+msgstr "Состояние аддона"
+
+msgctxt "#30008"
+msgid "No profile"
+msgstr "Без профиля"
+
+msgctxt "#30009"
+msgid "Sync all movies to the library"
+msgstr "Синхронизировать все фильмы с медиатекой"
+
+msgctxt "#30010"
+msgid "Settings"
+msgstr "Настройки"
+
+msgctxt "#30011"
+msgid "Enter your login and password in settings."
+msgstr "Укажите логин и пароль в настройках."
+
+msgctxt "#30012"
+msgid "Session expired (HTTP 401). Repeat the action to sign in again."
+msgstr "Сессия истекла (HTTP 401). Повторите действие для нового входа."
+
+msgctxt "#30013"
+msgid "The service denied this operation."
+msgstr "Сервис запретил эту операцию."
+
+msgctxt "#30014"
+msgid "The service is temporarily unavailable."
+msgstr "Сервис временно недоступен."
+
+msgctxt "#30015"
+msgid "Requests are paused. Try again later."
+msgstr "Запросы приостановлены. Повторите позже."
+
+msgctxt "#30016"
+msgid "Unexpected service response or invalid link."
+msgstr "Неожиданный ответ сервиса или неверная ссылка."
+
+msgctxt "#30017"
+msgid "Select or confirm your family profile in settings, then sync."
+msgstr "Выберите или подтвердите семейный профиль в настройках, затем запустите синхронизацию."
+
+msgctxt "#30018"
+msgid "Check Kodi 22 RC2 or later, the local information scraper and library permissions."
+msgstr "Проверьте версию Kodi (22 RC2 и выше), скрапер «Только локальная информация» и права на медиатеку."
+
+msgctxt "#30019"
+msgid "This library contains another import. Use a separate Kodi profile with its own media information."
+msgstr "В медиатеке есть другой импорт. Используйте отдельный профиль Kodi с собственной медиатекой."
+
+msgctxt "#30020"
+msgid "Another operation is in progress. Try again later."
+msgstr "Дождитесь завершения текущей операции."
+
+msgctxt "#30021"
+msgid "To protect existing movies, switch off “Group the different versions of videos” in Kodi library settings before syncing."
+msgstr "Чтобы защитить чужие записи, перед импортом отключите группировку разных версий видео в настройках медиатеки Kodi."
+
+msgctxt "#30022"
+msgid "Profile confirmed. Run a manual sync."
+msgstr "Профиль подтверждён. Запустите синхронизацию вручную."
+
+msgctxt "#30023"
+msgid "No supported stream URL was received."
+msgstr "Не получен подходящий адрес потока."
+
+msgctxt "#30024"
+msgid "Scan requested for {} movies."
+msgstr "Запрошено сканирование. Всего фильмов — {}."
+
+msgctxt "#30025"
+msgid "Kodi will use the available metadata, which may be incomplete or out of date."
+msgstr "Kodi использует доступные данные. Они могут быть неполными или устаревшими."
+
+msgctxt "#30026"
+msgid "Operation failed. Check local storage and Kodi compatibility."
+msgstr "Операция не выполнена. Проверьте локальное хранилище и совместимость Kodi."
+
+msgctxt "#30027"
+msgid "Soap4.me declined sign-in ({}). Check your login and password. Wait 60 seconds before retrying."
+msgstr "Soap4.me отклонил вход ({}). Проверьте логин и пароль. Повторить попытку можно через 60 секунд."
+
+msgctxt "#30028"
+msgid "Sign-in is paused. Try again in {} s."
+msgstr "Вход временно приостановлен. Повторите попытку через {} с."
+
+msgctxt "#30029"
+msgid "Unexpected sign-in response ({}). Try again in 60 seconds."
+msgstr "Не удалось прочитать ответ при входе ({}). Повторите попытку через 60 секунд."
+
+msgctxt "#30030"
+msgid "The access period has already ended ({}). Check the device clock and subscription. Retry in 60 seconds."
+msgstr "Полученный срок доступа уже истёк ({}). Проверьте часы устройства и подписку. Повторите попытку через 60 секунд."
+
+msgctxt "#30031"
+msgid "Last confirmed profile — {}"
+msgstr "Последний подтверждённый профиль — {}"
+
+msgctxt "#30032"
+msgid "Movies in catalog — {}"
+msgstr "В каталоге — {}"
+
+msgctxt "#30033"
+msgid "Imported into Kodi — {}"
+msgstr "В Kodi — {}"
+
+msgctxt "#30034"
+msgid "Add-on database — {:.2f} MiB"
+msgstr "Кэш аддона (база данных) — {:.2f} МиБ"
+
+msgctxt "#30035"
+msgid "Catalog updated — {}"
+msgstr "Каталог обновлён — {}"
+
+msgctxt "#30036"
+msgid "Never"
+msgstr "Ещё не обновлялся"
+
+msgctxt "#30037"
+msgid "Not selected"
+msgstr "Не выбран"
+
+msgctxt "#30038"
+msgid "(confirmation required)"
+msgstr "(нужно подтверждение)"
+
+msgctxt "#30039"
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgctxt "#30040"
+msgid "Kodi is scanning. The imported count may change."
+msgstr "Kodi сканирует медиатеку. Число фильмов может измениться."
+
+msgctxt "#30041"
+msgid "Playback mode"
+msgstr "Режим воспроизведения"
+
+msgctxt "#30042"
+msgid "Adaptive"
+msgstr "Адаптивный"
+
+msgctxt "#30043"
+msgid "Ask quality"
+msgstr "Спрашивать качество"
+
+msgctxt "#30044"
+msgid "Kodi native"
+msgstr "Штатный плеер Kodi"
+
+msgctxt "#30045"
+msgid "Maximum resolution"
+msgstr "Максимальное разрешение"
+
+msgctxt "#30046"
+msgid "Auto"
+msgstr "Авто"
+
+msgctxt "#30047"
+msgid "720p"
+msgstr "720p"
+
+msgctxt "#30048"
+msgid "1080p"
+msgstr "1080p"
+
+msgctxt "#30049"
+msgid "2160p"
+msgstr "2160p"

@@ -1,0 +1,44 @@
+# Soap4.me API and request budget
+
+The client uses `https://api.soap4.me/v2`. We found no public guarantee of response formats, quotas or mirror compatibility. The implementation uses the [prior API notes](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/api.md), [cache research](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/api-cache.md) and [open questions](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/docs/roadmap.md) as evidence. Tests use synthetic responses only.
+
+## Device observations
+
+On Google TV the original project could load profiles, movies and posters. Some films with UHD variants failed to start. On Kodi 22 the first Movies ZIP reported an ambiguous sign-in error. An offline test reproduced a rejection of JSON `true` with a token. The next ZIP accepted that flag and supplied a Kodi User-Agent. The user confirmed login and a ten-film import with metadata. We do not know which change resolved login on the device. See [testing](testing.md) for playback results.
+
+## Requests implemented
+
+| Method | When | Response checks |
+| --- | --- | --- |
+| POST `/auth/` | No reusable session. Form fields `login` and `password` | Success flag, nonempty string `token` and optional Unix time `till` |
+| GET `/family/` | Profile selection, switch confirmation, manual sync and playback | `family` array with positive `fid` values, `selected` containing a known ID or explicit `null` |
+| POST `/family/set/{fid}/` | User selects an existing profile. Form field `fid` | Success followed by matching GET |
+| POST `/family/unset` | User selects No profile. Empty form and no trailing slash | Success followed by `selected: null` |
+| GET `/movies/` | Manual sync with missing or expired catalog | Array with at least one usable movie. A positive ID and a title are required |
+| GET `/movies/description/{id}/` | Playback only | Object with a matching ID if present and a fresh `stream_url` |
+
+Forms use `application/x-www-form-urlencoded`. The client identifies Kodi, its own add-on ID and version in User-Agent, following the [earlier Kodi client](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L586-L591) and [soap4me-proxy](https://github.com/eschava/soap4me-proxy/blob/dadcffc8199b138dd7aa30f088c5b0775c364a2a/service.py#L347-L355). Server enforcement is unknown. The success checks accept `1`, `"1"` and `true`, consistent with [Kodi](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L843-L857) and [Soap4Samsung](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L347-L354). The [original Kodi plugin](https://github.com/Soap4me/Kodi/blob/571d6125a1a7473427f223de77c7efa08d378a1a/addon.py#L369-L415) documents token and cookie handling. The [earlier movie implementation](https://github.com/choupacca/Kodi/blob/cf89370e796d43a59341d873535d980748408940/addon.py#L1071-L1298) uses the description endpoint for playback.
+
+The client sends `X-API-TOKEN` and matching cookies after login. It skips a separate auth check. If `till` is unavailable, the local lifetime is one day. HTTP 401 on a session invalidates it. A later manual action can log in. HTTP 403 on another operation leaves the session intact. Rejected or malformed login responses and expired access impose a 60-second pause for the same login. HTTP 429 pauses requests across logins in the current Kodi profile using Retry-After in seconds or HTTP-date format, with a 60-second fallback. Standard TLS verification, a 12-second socket timeout and disabled redirects apply to API calls. Requests are never automatically repeated.
+
+## Fields and limits of evidence
+
+- [Samsung family operations](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L410-L440) illustrate `{"family":[{"fid":"7","name":"Home"}],"selected":{"fid":7}}`. An empty list with explicit `selected: null` is valid. Missing selection, unknown IDs and network errors do not establish an empty profile.
+- [English](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/en.js#L225-L226) and [Russian](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/ru.js#L220-L221) tvOS localizations use `title` and `title_ru`. English preference falls back to `title_original` then `title_ru`. Russian falls back to `title` then `title_original`. Original language may vary. Only an actual original is passed as original title.
+- [tvOS requests](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/request/soap.js#L499-L514), [cast and ratings](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/routes/movie.js#L327-L409), [playback](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/routes/movie.js#L570-L581) and the [Samsung catalog](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/catalog.js#L32-L139) illustrate fields on related hosts. The client retains `year`, `description_ru` or `description`, `covers.big` or `small` without query or fragment, `genres`, `countries`, `actors`, `directors`, `runtime`, `franchise`, and ratings with votes for IMDb, Kinopoisk and Soap. Numeric runtime is interpreted as seconds and colon notation as hours and minutes with optional seconds. Confirm units on the device.
+- [Samsung's HLS workflow](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/docs/API.md#L319-L361) uses website access and AVPlay. Kodi receives a single stream URL. A `4k` flag and known `qualities` labels are hints. Stable program numbers, direct URLs per quality, server pagination and incremental updates remain unconfirmed. No HTML scraping, manifest rewriting or speculative parameters are used.
+
+## Requests per action
+
+With a valid session, the count is independent of the number of movies. Add one POST when login is needed. The counts exclude Kodi artwork retrieval, ISA manifests and media traffic.
+
+| Action | API calls |
+| --- | ---: |
+| Open the add-on, read status, browse Kodi, scan the committed snapshot, check existence or refresh a card | 0 |
+| Confirm current profile / switch to another | 1 / 3 |
+| First sync or refresh after one hour | 2 (family and catalog) |
+| Repeat within the hour, including expansion of a fresh legacy catalog | 1 (family) |
+| Start a movie | 2 (family and description) |
+| Pause, seek, stop, mark watched or add to favorites | 0 |
+
+From a fresh install to the first scan request, expect four calls with the current profile or six when switching. No sync fetches individual descriptions. Failures can shorten the sequence. A pending rate limit prevents network requests.
