@@ -36,6 +36,10 @@ def positive(value):
     return int(s) if s.isascii() and s.isdigit() and len(s) <= 10 and 0 < int(s) < 2**31 else None
 
 
+def account_id(login):
+    return hashlib.sha256(login.encode()).hexdigest()
+
+
 def succeeded(data):
     # JSON true, numeric 1 and string "1". Never treat a nonempty "0" as success.
     return isinstance(data, dict) and data.get("ok") in (True, 1, "1")
@@ -47,7 +51,8 @@ class Client:
         self.login = login
         self.password = password
         self.log = log
-        self.account = hashlib.sha256(login.encode()).hexdigest()
+        self.account = account_id(login)
+        self.requests = 0
         self.login_retry = "login_retry:" + self.account
         self.jar = CookieJar()
         self.opener = build_opener(NoRedirect(), HTTPCookieProcessor(self.jar))
@@ -85,6 +90,7 @@ class Client:
         started = time.monotonic()
         status = "network"
         try:
+            self.requests += 1
             with self.opener.open(req, timeout=12) as response:
                 status = response.status
                 result = json.load(response)

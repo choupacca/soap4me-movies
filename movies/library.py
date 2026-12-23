@@ -1,6 +1,8 @@
-"""Kodi 22 library integration. The scanner reads only the committed sample."""
+"""Kodi 22 library integration. The scanner reads only the committed catalog."""
 
 import json
+from datetime import datetime
+from itertools import islice
 
 import xbmc
 import xbmcgui
@@ -25,44 +27,85 @@ def rpc(method, **params):
     return reply["result"]
 
 
+def movie_count(prefix=None):
+    params = {"limits": {"end": 1}}
+    if prefix:
+        params["filter"] = dict(field="path", operator="startswith", value=prefix)
+    return rpc("VideoLibrary.GetMovies", **params)["limits"]["total"]
+
+
 def existing(profile):
     if xbmc.getCondVisibility("Library.IsScanningVideo"):
         raise Problem(30020)
-    result = rpc("VideoLibrary.GetMovies", properties=["file", "title", "uniqueid"],
-                 filter=dict(field="path", operator="startswith", value=LIBRARY))
-    records = result.get("movies", [])
-    for record in records:
-        if not profile or not record["file"].startswith(source(profile) + "?id="):
-            raise Problem(30019)
-    return records
+    # Only request counts on a normal repeat sync, even for large libraries.
+    count = movie_count(LIBRARY)
+    if count and (not profile or movie_count(source(profile)) != count):
+        raise Problem(30019)
+    return count
 
 
-def check_grouping(records):
+def check_grouping(count):
     # Kodi may fold a new movie into an unrelated local copy by title and year.
-    total = rpc("VideoLibrary.GetMovies", limits={"end": 1})["limits"]["total"]
-    if total > len(records):
+    if movie_count() > count:
         mode = rpc("Settings.GetSettingValue", setting="videolibrary.similarvideoaction")
         if mode["value"] != 0:
             raise Problem(30021)
 
 
-def scan(profile, sample, russian, records):
+def update_titles(profile, store, russian):
     path = source(profile)
+    result = rpc("VideoLibrary.GetMovies", properties=["file", "title", "uniqueid"],
+                 filter=dict(field="path", operator="startswith", value=path))
+    records = result.get("movies", [])
+    changes = []
     for record in records:
         mid = record.get("uniqueid", {}).get("soap4me")
-        if mid not in sample or record["file"] != path + "?id=" + mid:
+        movie = store.movie(mid) if isinstance(mid, str) else None
+        if not movie or record["file"] != path + "?id=" + mid:
             raise Problem(30019)
-        movie = sample[mid]
         label = title(movie, russian)
         if record["title"] != label and record["title"] == title(movie, not russian):
-            # A normal scan skips known paths. Preserve manually edited titles.
-            current = rpc("VideoLibrary.GetMovieDetails", movieid=record["movieid"],
-                          properties=["file", "title", "uniqueid"])["moviedetails"]
-            if all(current[k] == record[k] for k in ("file", "uniqueid", "title")):
-                rpc("VideoLibrary.SetMovieDetails", movieid=record["movieid"], title=label)
-    rpc("VideoLibrary.SetSourceContent", path=path, content="movies",
+            changes.append((record, label))
+    # A normal scan skips known paths. Preserve manually edited titles.
+    for record, label in changes:
+        current = rpc("VideoLibrary.GetMovieDetails", movieid=record["movieid"],
+                      properties=["file", "title", "uniqueid"])["moviedetails"]
+        if all(current[k] == record[k] for k in ("file", "uniqueid", "title")):
+            rpc("VideoLibrary.SetMovieDetails", movieid=record["movieid"], title=label)
+
+
+def scan(profile):
+    rpc("VideoLibrary.SetSourceContent", path=source(profile), content="movies",
         scraperid="metadata.local", scanrecursive=False, usedirectorynames=False,
         noupdate=True, refresh=True)
+
+
+def status(store, directory, profile, strings):
+    """Report Kodi's actual scoped count, including while its scan is running."""
+    catalog = store.get("catalog", {})
+    count = catalog.get("count", len(catalog.get("rows", {})))
+    updated = (datetime.fromtimestamp(catalog["at"]).strftime("%Y-%m-%d %H:%M")
+               if catalog.get("at") else strings(30036))
+    size = (directory / "movies.db").stat().st_size / (1024 * 1024)
+    if not profile:
+        name, imported = strings(30037), 0
+    else:
+        name = (profile.get("name") or f"#{profile['fid']}") if profile["fid"] else strings(30008)
+        if not store.get("verified"):
+            name += " " + strings(30038)
+        try:
+            imported = movie_count(source(profile))
+        except (Problem, KeyError):
+            imported = strings(30039)
+    lines = [
+        strings(30031).format(name),
+        strings(30032).format(count) + "    •    " + strings(30033).format(imported),
+        strings(30034).format(size),
+        strings(30035).format(updated),
+    ]
+    if xbmc.getCondVisibility("Library.IsScanningVideo"):
+        lines.append(strings(30040))
+    return "\n".join(lines)
 
 
 def item(mid, movie, russian, url):
@@ -92,9 +135,18 @@ def item(mid, movie, russian, url):
     return result
 
 
-def listing(handle, path, rows, russian):
+def listing(handle, path, rows, russian, total=1):
+    """Send bounded batches to Kodi and stop as soon as the scanner cancels."""
     xbmcplugin.setContent(handle, "movies")
-    for mid, movie in rows.items():
-        url = path + "?id=" + mid
-        xbmcplugin.addDirectoryItem(handle, url, item(mid, movie, russian, url), False)
+    rows = iter(rows)
+    while True:
+        batch = []
+        for mid, movie in islice(rows, 100):
+            url = path + "?id=" + mid
+            batch.append((url, item(mid, movie, russian, url), False))
+        if not batch:
+            break
+        if not xbmcplugin.addDirectoryItems(handle, batch, total):
+            xbmcplugin.endOfDirectory(handle, succeeded=False, cacheToDisc=False)
+            return
     xbmcplugin.endOfDirectory(handle, cacheToDisc=False)

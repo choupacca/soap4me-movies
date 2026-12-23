@@ -34,16 +34,16 @@ msgid "Russian"
 msgstr "Русский"
 
 msgctxt "#30007"
-msgid "Use InputStream Adaptive for .m3u8 when enabled"
-msgstr "Использовать InputStream Adaptive для .m3u8, если он включён"
+msgid "Add-on status"
+msgstr "Состояние аддона"
 
 msgctxt "#30008"
 msgid "No profile"
 msgstr "Без профиля"
 
 msgctxt "#30009"
-msgid "Sync sample to Movies (up to 10)"
-msgstr "Добавить выборку в «Фильмы» (до 10)"
+msgid "Sync all movies to the library"
+msgstr "Синхронизировать все фильмы с медиатекой"
 
 msgctxt "#30010"
 msgid "Settings"
@@ -82,8 +82,8 @@ msgid "Check Kodi 22 RC2 or later, the local information scraper and library per
 msgstr "Проверьте версию Kodi (22 RC2 и выше), скрапер «Только локальная информация» и права на медиатеку."
 
 msgctxt "#30019"
-msgid "This library already has a different import. Use a separate Kodi profile with its own media information."
-msgstr "В медиатеке есть другая выборка. Используйте отдельный профиль Kodi с собственной медиатекой."
+msgid "This library contains another import. Use a separate Kodi profile with its own media information."
+msgstr "В медиатеке есть другой импорт. Используйте отдельный профиль Kodi с собственной медиатекой."
 
 msgctxt "#30020"
 msgid "Another operation is in progress. Try again later."
@@ -103,7 +103,7 @@ msgstr "Не получен подходящий адрес потока."
 
 msgctxt "#30024"
 msgid "Scan requested for {} movies."
-msgstr "Запрошено сканирование. Фильмов в выборке — {}."
+msgstr "Запрошено сканирование. Всего фильмов — {}."
 
 msgctxt "#30025"
 msgid "Kodi will use the available metadata, which may be incomplete or out of date."
@@ -128,3 +128,79 @@ msgstr "Не удалось прочитать ответ при входе ({})
 msgctxt "#30030"
 msgid "The access period has already ended ({}). Check the device clock and subscription. Retry in 60 seconds."
 msgstr "Полученный срок доступа уже истёк ({}). Проверьте часы устройства и подписку. Повторите попытку через 60 секунд."
+
+msgctxt "#30031"
+msgid "Last confirmed profile — {}"
+msgstr "Последний подтверждённый профиль — {}"
+
+msgctxt "#30032"
+msgid "Movies in catalog — {}"
+msgstr "В каталоге — {}"
+
+msgctxt "#30033"
+msgid "Imported into Kodi — {}"
+msgstr "В Kodi — {}"
+
+msgctxt "#30034"
+msgid "Add-on database — {:.2f} MiB"
+msgstr "Кэш аддона (база данных) — {:.2f} МиБ"
+
+msgctxt "#30035"
+msgid "Catalog updated — {}"
+msgstr "Каталог обновлён — {}"
+
+msgctxt "#30036"
+msgid "Never"
+msgstr "Ещё не обновлялся"
+
+msgctxt "#30037"
+msgid "Not selected"
+msgstr "Не выбран"
+
+msgctxt "#30038"
+msgid "(confirmation required)"
+msgstr "(нужно подтверждение)"
+
+msgctxt "#30039"
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgctxt "#30040"
+msgid "Kodi is scanning. The imported count may change."
+msgstr "Kodi сканирует медиатеку. Число фильмов может измениться."
+
+msgctxt "#30041"
+msgid "Playback mode"
+msgstr "Режим воспроизведения"
+
+msgctxt "#30042"
+msgid "Adaptive"
+msgstr "Адаптивный"
+
+msgctxt "#30043"
+msgid "Ask quality"
+msgstr "Спрашивать качество"
+
+msgctxt "#30044"
+msgid "Kodi native"
+msgstr "Штатный плеер Kodi"
+
+msgctxt "#30045"
+msgid "Maximum resolution"
+msgstr "Максимальное разрешение"
+
+msgctxt "#30046"
+msgid "Auto"
+msgstr "Авто"
+
+msgctxt "#30047"
+msgid "720p"
+msgstr "720p"
+
+msgctxt "#30048"
+msgid "1080p"
+msgstr "1080p"
+
+msgctxt "#30049"
+msgid "2160p"
+msgstr "2160p"

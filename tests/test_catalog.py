@@ -18,7 +18,7 @@ class DataTests(unittest.TestCase):
         rows = [None, {}, {"id": 0}, {"id": 9}, {"id": "09", "title": "A"},
                 {"id": 9, "title": "B"}, {"id": 10, "title_ru": "В"}]
         data = catalog.normalize(rows)
-        self.assertEqual(catalog.sample(data), ["9", "10"])
+        self.assertEqual(list(data), ["9", "10"])
         self.assertEqual(data["9"]["title"], "A")
 
     def test_title_preference_and_original_are_independent(self):

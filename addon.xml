@@ -11,10 +11,10 @@
     <medialibraryscanpath content="movies">library/</medialibraryscanpath>
   </extension>
   <extension point="xbmc.addon.metadata">
-    <summary lang="en_GB">Try ten Soap4.me movies in the Kodi 22 video library.</summary>
-    <summary lang="ru_RU">Десять фильмов Soap4.me в медиатеке Kodi 22.</summary>
-    <description lang="en_GB">Select a family profile, sync a sample manually and play from Movies. Requires a Soap4.me account.</description>
-    <description lang="ru_RU">Выберите семейный профиль, добавьте тестовую выборку вручную и смотрите через раздел «Фильмы». Нужен аккаунт Soap4.me.</description>
+    <summary lang="en_GB">Sync the Soap4.me movie catalog to your Kodi 22 library.</summary>
+    <summary lang="ru_RU">Каталог фильмов Soap4.me в медиатеке Kodi 22.</summary>
+    <description lang="en_GB">Select a family profile, sync the catalog manually and play from Movies. Requires a Soap4.me account.</description>
+    <description lang="ru_RU">Выберите семейный профиль, синхронизируйте каталог вручную и смотрите через раздел «Фильмы». Нужен аккаунт Soap4.me.</description>
     <platform>all</platform>
     <license>MIT</license>
     <source>https://github.com/choupacca/soap4me-movies</source>

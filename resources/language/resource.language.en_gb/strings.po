@@ -34,7 +34,7 @@ msgid "Russian"
 msgstr ""
 
 msgctxt "#30007"
-msgid "Use InputStream Adaptive for .m3u8 when enabled"
+msgid "Add-on status"
 msgstr ""
 
 msgctxt "#30008"
@@ -42,7 +42,7 @@ msgid "No profile"
 msgstr ""
 
 msgctxt "#30009"
-msgid "Sync sample to Movies (up to 10)"
+msgid "Sync all movies to the library"
 msgstr ""
 
 msgctxt "#30010"
@@ -82,7 +82,7 @@ msgid "Check Kodi 22 RC2 or later, the local information scraper and library per
 msgstr ""
 
 msgctxt "#30019"
-msgid "This library already has a different import. Use a separate Kodi profile with its own media information."
+msgid "This library contains another import. Use a separate Kodi profile with its own media information."
 msgstr ""
 
 msgctxt "#30020"
@@ -127,4 +127,80 @@ msgstr ""
 
 msgctxt "#30030"
 msgid "The access period has already ended ({}). Check the device clock and subscription. Retry in 60 seconds."
+msgstr ""
+
+msgctxt "#30031"
+msgid "Last confirmed profile — {}"
+msgstr ""
+
+msgctxt "#30032"
+msgid "Movies in catalog — {}"
+msgstr ""
+
+msgctxt "#30033"
+msgid "Imported into Kodi — {}"
+msgstr ""
+
+msgctxt "#30034"
+msgid "Add-on database — {:.2f} MiB"
+msgstr ""
+
+msgctxt "#30035"
+msgid "Catalog updated — {}"
+msgstr ""
+
+msgctxt "#30036"
+msgid "Never"
+msgstr ""
+
+msgctxt "#30037"
+msgid "Not selected"
+msgstr ""
+
+msgctxt "#30038"
+msgid "(confirmation required)"
+msgstr ""
+
+msgctxt "#30039"
+msgid "Unavailable"
+msgstr ""
+
+msgctxt "#30040"
+msgid "Kodi is scanning. The imported count may change."
+msgstr ""
+
+msgctxt "#30041"
+msgid "Playback mode"
+msgstr ""
+
+msgctxt "#30042"
+msgid "Adaptive"
+msgstr ""
+
+msgctxt "#30043"
+msgid "Ask quality"
+msgstr ""
+
+msgctxt "#30044"
+msgid "Kodi native"
+msgstr ""
+
+msgctxt "#30045"
+msgid "Maximum resolution"
+msgstr ""
+
+msgctxt "#30046"
+msgid "Auto"
+msgstr ""
+
+msgctxt "#30047"
+msgid "720p"
+msgstr ""
+
+msgctxt "#30048"
+msgid "1080p"
+msgstr ""
+
+msgctxt "#30049"
+msgid "2160p"
 msgstr ""

@@ -13,8 +13,8 @@ import xbmcplugin
 import xbmcvfs
 
 from movies import library
-from movies.api import Client
-from movies.catalog import prepare, web_url
+from movies.api import Client, account_id
+from movies.catalog import metadata, prepare, verify_profile, web_url
 from movies.storage import Problem, storage
 
 NAME = "Soap4.me Movies"
@@ -42,9 +42,9 @@ def choose(client, store, strings):
         store.put("verified", False)
         client.switch(fid)
     if changed:
-        store.put("profile", dict(account=client.account, fid=fid, scope=uuid.uuid4().hex))
-        store.put("catalog", {})
-        store.put("sample", {})
+        previous = dict(account=client.account, fid=fid, scope=uuid.uuid4().hex)
+        store.reset_catalog()
+    store.put("profile", dict(previous, name=profiles.get(fid)))
     store.put("verified", True)
     xbmcgui.Dialog().notification(NAME, strings(30022))
 
@@ -82,14 +82,21 @@ class Startup(xbmc.Player):
                 break
 
 
-def play(handle, mid, movie, url, russian, adaptive):
+def play(handle, mid, movie, url, russian, addon):
     result = library.item(mid, movie, russian, url)
     hls = url.split("?", 1)[0].split("#", 1)[0].lower().endswith(".m3u8")
-    use_isa = adaptive and hls and xbmc.getCondVisibility("System.AddonIsEnabled(inputstream.adaptive)")
+    mode = addon.getSettingInt("playback")
+    use_isa = mode in (0, 1) and hls and xbmc.getCondVisibility("System.AddonIsEnabled(inputstream.adaptive)")
     if use_isa:
         result.setMimeType("application/vnd.apple.mpegurl")
         result.setContentLookup(False)
         result.setProperty("inputstream", "inputstream.adaptive")
+        result.setProperty("inputstream.adaptive.stream_selection_type",
+                           "ask-quality" if mode == 1 else "adaptive")
+        if mode == 0:
+            limit = {1: "720p", 2: "1080p", 3: "4K"}.get(addon.getSettingInt("resolution"))
+            if limit:
+                result.setProperty("inputstream.adaptive.chooser_resolution_max", limit)
     log(f"handoff hls_suffix={hls} adaptive={use_isa} uhd_hint={movie.get('uhd')}")
     observer = Startup()
     xbmcplugin.setResolvedUrl(handle, True, result)
@@ -126,20 +133,33 @@ def main(argv):
         russian = addon.getSettingInt("language") == 1
         login = addon.getSettingString("login").strip()
         password = addon.getSettingString("password")
-        scan = path.startswith(library.LIBRARY) and (not mid or action)
-        with storage(directory, write=not scan) as store:
+        listing = path.startswith(library.LIBRARY) and (not mid or action)
+        status = path == library.ROOT + "status/" and not params
+        with storage(directory, write=not (listing or status)) as store:
             profile = store.get("profile")
-            if scan:
-                rows = store.get("sample", {})
-                valid = profile and path == library.source(profile) and mid in rows
+            if listing:
+                valid = profile and path == library.source(profile)
+                movie = store.movie(mid) if valid and mid else None
                 if action == "check_exists":
-                    xbmcplugin.setResolvedUrl(handle, bool(valid), xbmcgui.ListItem(offscreen=True))
-                elif action == "refresh_info" and valid:
-                    library.listing(handle, path, {mid: rows[mid]}, russian)
-                elif not params and profile and path == library.source(profile) and rows:
-                    library.listing(handle, path, rows, russian)
+                    xbmcplugin.setResolvedUrl(handle, bool(movie), xbmcgui.ListItem(offscreen=True))
+                elif action == "refresh_info" and movie:
+                    library.listing(handle, path, [(mid, movie)], russian)
+                elif not params and valid:
+                    total = store.count()
+                    if not total:
+                        xbmcplugin.endOfDirectory(handle, succeeded=False)
+                        return
+                    started = time.monotonic()
+                    library.listing(handle, path, store.movies(), russian, total)
+                    log(f"listing ms={int(1000 * (time.monotonic() - started))}")
                 else:
                     xbmcplugin.endOfDirectory(handle, succeeded=False)
+                return
+
+            if status:
+                if profile and profile["account"] != account_id(login):
+                    raise Problem(30017)
+                xbmcgui.Dialog().ok(strings(30007), library.status(store, directory, profile, strings))
                 return
 
             agent = f"Kodi: {addon.getAddonInfo('id')} v{addon.getAddonInfo('version')}"
@@ -150,19 +170,25 @@ def main(argv):
             if not profile or profile["account"] != client.account:
                 raise Problem(30017)
             if path == library.ROOT + "sync/" and not params:
-                records = library.existing(profile)
-                library.check_grouping(records)
-                rows, warning = prepare(client, store, profile)
+                started = time.monotonic()
+                existing = library.existing(profile)
+                library.check_grouping(existing)
+                warning = prepare(client, store, profile)
+                if existing and store.get("russian") != russian:
+                    library.update_titles(profile, store, russian)
+                store.put("russian", russian)
+                total = store.count()
             elif path == library.source(profile) and params == {"id": [mid]}:
-                rows = store.get("sample", {})
-                if mid not in rows or not store.get("verified"):
+                movie = store.movie(mid)
+                if not movie or not store.get("verified"):
                     raise Problem(30017)
-                if client.family()[1] != profile["fid"]:
-                    store.put("verified", False)
-                    raise Problem(30017)
-                url = web_url(client.description(int(mid)).get("stream_url"))
+                verify_profile(client, store, profile)
+                detail = client.description(int(mid))
+                url = web_url(detail.get("stream_url"))
                 if not url:
                     raise Problem(30023)
+                # Reuse the playback response without caching the stream or personal state.
+                enriched = store.enrich(mid, movie, metadata(detail))
             elif path.startswith(library.LIBRARY):
                 raise Problem(30017)
             else:
@@ -170,12 +196,14 @@ def main(argv):
 
         # Commit before Kodi calls back into the plugin from the scan queue.
         if mid:
-            play(handle, mid, rows[mid], url, russian, addon.getSettingBool("adaptive"))
+            play(handle, mid, enriched, url, russian, addon)
         else:
-            library.scan(profile, rows, russian, records)
+            library.scan(profile)
+            elapsed = int(1000 * (time.monotonic() - started))
+            log(f"sync queued={total} existing={existing} api_requests={client.requests} ms={elapsed}")
             if warning:
                 xbmcgui.Dialog().ok(NAME, strings(warning) + " " + strings(30025))
-            xbmcgui.Dialog().notification(NAME, strings(30024).format(len(rows)))
+            xbmcgui.Dialog().notification(NAME, strings(30024).format(total))
     except Exception as exc:
         code = exc.args[0] if isinstance(exc, Problem) else 30026
         log(f"failed code={code}")

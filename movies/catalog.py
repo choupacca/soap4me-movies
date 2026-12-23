@@ -8,7 +8,6 @@ from .api import positive
 from .storage import Problem, Temporary
 
 HOUR = 3600
-LIMIT = 10
 
 
 def text(value):
@@ -101,52 +100,44 @@ def normalize(rows):
     return catalog
 
 
-def sample(catalog):
-    chosen = []
-    for group in (True, False):
-        chosen.extend([mid for mid, row in catalog.items() if row["uhd"] is group][:LIMIT // 2])
-    return list(dict.fromkeys(chosen + list(catalog)))[:LIMIT]
+def verify_profile(client, store, profile):
+    profiles, selected = client.family()
+    if selected != profile["fid"]:
+        store.put("verified", False)
+        raise Problem(30017)
+    name = profiles.get(selected)
+    if profile.get("name") != name:
+        profile["name"] = name
+        store.put("profile", profile)
+    store.put("verified", True)
 
 
 def prepare(client, store, profile):
-    """Keep the original IDs even when the upstream list is reordered or shrinks."""
-    previous = store.get("sample", {})
+    """Expand the old snapshot on manual sync only. Never fetch individual cards."""
     cached = store.get("catalog", {})
-    error = None
+    rows = cached.get("rows")  # Full list cached by the ten-movie build.
+    updated = cached.get("at", 0)
+    warning = None
     try:
-        if client.family()[1] != profile["fid"]:
-            store.put("verified", False)
-            raise Problem(30017)
-        store.put("verified", True)
-        if time.time() - cached.get("at", 0) >= HOUR or not cached:
+        verify_profile(client, store, profile)
+        if not cached or time.time() - updated >= HOUR:
             rows = normalize(client.catalog())
-            cached = {"rows": rows, "at": time.time()}
-            store.put("catalog", cached)
+            updated = time.time()
     except Temporary as exc:
         if not cached or not store.get("verified"):
             raise
-        error = exc.args[0]
+        warning = exc.args[0]
 
-    rows = cached["rows"]
-    ids = list(previous) or sample(rows)
-    result = {}
-    for mid in ids:
-        prior = previous.get(mid, {})
-        movie = {**prior, **rows.get(mid, {})}
-        incomplete = not all(movie.get(k) for k in (
-            "title", "title_original", "title_ru", "year", "plot", "poster", "genres",
-            "countries", "actors", "directors", "duration")) or not any(
-                k in movie for k in ("imdb", "kinopoisk", "soap"))
-        if (not error and mid in rows and incomplete
-                and time.time() - movie.get("checked", 0) >= 24 * HOUR):
-            try:
-                extra = metadata(client.description(int(mid)))
-                movie = {**extra, **movie, "checked": time.time()}
-            except Problem as exc:
-                # A denied or malformed optional detail must not discard the list.
-                if exc.args[0] == 30012:
-                    raise
-                error = exc.args[0]
-        result[mid] = movie
-    store.put("sample", result)
-    return result, error
+    if rows is not None:
+        # Keep previous cards even when an ID disappears from the service.
+        for mid, movie in store.get("sample", {}).items():
+            movie.pop("checked", None)
+            store.save_movie(mid, movie)
+        store.put("sample", {})
+        for mid, card in rows.items():
+            previous = store.movie(mid) or {}
+            merged = {**previous, **card}
+            if merged != previous:
+                store.save_movie(mid, merged)
+        store.put("catalog", {"at": updated, "count": len(rows)})
+    return warning

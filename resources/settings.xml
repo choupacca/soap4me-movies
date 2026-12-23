@@ -31,10 +31,36 @@
           </options></constraints>
           <control type="list" format="integer"/>
         </setting>
-        <setting id="adaptive" type="boolean" label="30007">
+        <setting id="playback" type="integer" label="30041">
           <level>0</level>
-          <default>false</default>
-          <control type="toggle"/>
+          <default>0</default>
+          <constraints><options>
+            <option label="30042">0</option>
+            <option label="30043">1</option>
+            <option label="30044">2</option>
+          </options></constraints>
+          <control type="list" format="integer"/>
+        </setting>
+        <setting id="resolution" type="integer" label="30045">
+          <level>0</level>
+          <default>0</default>
+          <constraints><options>
+            <option label="30046">0</option>
+            <option label="30047">1</option>
+            <option label="30048">2</option>
+            <option label="30049">3</option>
+          </options></constraints>
+          <dependencies>
+            <dependency type="visible" setting="playback" operator="is">0</dependency>
+          </dependencies>
+          <control type="list" format="integer"/>
+        </setting>
+      </group>
+      <group id="3">
+        <setting id="status" type="action" label="30007">
+          <level>0</level>
+          <data>RunPlugin(plugin://plugin.video.soap4.me.movies/status/)</data>
+          <control type="button" format="action"><close>true</close></control>
         </setting>
       </group>
     </category>
