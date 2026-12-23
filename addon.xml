@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="plugin.video.soap4.me.movies" name="Soap4.me Movies" version="0.1.0" provider-name="choupacca">
+  <requires>
+    <import addon="xbmc.python" version="3.1.1"/>
+    <import addon="xbmc.addon" version="21.90.902"/>
+    <import addon="metadata.local" version="1.0.0"/>
+    <import addon="inputstream.adaptive" version="22.0.0" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="main.py">
+    <provides>video</provides>
+    <medialibraryscanpath content="movies">library/</medialibraryscanpath>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Try ten Soap4.me movies in the Kodi 22 video library.</summary>
+    <summary lang="ru_RU">Десять фильмов Soap4.me в медиатеке Kodi 22.</summary>
+    <description lang="en_GB">Select a family profile, sync a sample manually and play from Movies. Requires a Soap4.me account.</description>
+    <description lang="ru_RU">Выберите семейный профиль, добавьте тестовую выборку вручную и смотрите через раздел «Фильмы». Нужен аккаунт Soap4.me.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <source>https://github.com/choupacca/soap4me-movies</source>
+  </extension>
+</addon>

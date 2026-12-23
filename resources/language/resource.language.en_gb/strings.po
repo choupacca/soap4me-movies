@@ -1,0 +1,114 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Soap4.me Movies 0.1.0\n"
+"Language: en_GB\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#30000"
+msgid "Soap4.me Movies"
+msgstr ""
+
+msgctxt "#30001"
+msgid "Login"
+msgstr ""
+
+msgctxt "#30002"
+msgid "Password"
+msgstr ""
+
+msgctxt "#30003"
+msgid "Select family profile"
+msgstr ""
+
+msgctxt "#30004"
+msgid "Movie title language"
+msgstr ""
+
+msgctxt "#30005"
+msgid "English"
+msgstr ""
+
+msgctxt "#30006"
+msgid "Russian"
+msgstr ""
+
+msgctxt "#30007"
+msgid "Use InputStream Adaptive for .m3u8 when enabled"
+msgstr ""
+
+msgctxt "#30008"
+msgid "No profile"
+msgstr ""
+
+msgctxt "#30009"
+msgid "Sync sample to Movies (up to 10)"
+msgstr ""
+
+msgctxt "#30010"
+msgid "Settings"
+msgstr ""
+
+msgctxt "#30011"
+msgid "Enter your login and password in settings."
+msgstr ""
+
+msgctxt "#30012"
+msgid "Session expired or login rejected. Check your credentials before trying again."
+msgstr ""
+
+msgctxt "#30013"
+msgid "The service denied this operation."
+msgstr ""
+
+msgctxt "#30014"
+msgid "The service is temporarily unavailable."
+msgstr ""
+
+msgctxt "#30015"
+msgid "Requests are paused. Try again later."
+msgstr ""
+
+msgctxt "#30016"
+msgid "Unexpected service response or invalid link."
+msgstr ""
+
+msgctxt "#30017"
+msgid "Select or confirm your family profile in settings, then sync."
+msgstr ""
+
+msgctxt "#30018"
+msgid "Check Kodi 22 RC2 or later, the local information scraper and library permissions."
+msgstr ""
+
+msgctxt "#30019"
+msgid "This library already has a different import. Use a separate Kodi profile with its own media information."
+msgstr ""
+
+msgctxt "#30020"
+msgid "Another operation is in progress. Try again later."
+msgstr ""
+
+msgctxt "#30021"
+msgid "To protect existing movies, switch off “Group the different versions of videos” in Kodi library settings before syncing."
+msgstr ""
+
+msgctxt "#30022"
+msgid "Profile confirmed. Run a manual sync."
+msgstr ""
+
+msgctxt "#30023"
+msgid "No supported stream URL was received."
+msgstr ""
+
+msgctxt "#30024"
+msgid "Scan requested for {} movies."
+msgstr ""
+
+msgctxt "#30025"
+msgid "Kodi will use the available metadata, which may be incomplete or out of date."
+msgstr ""
+
+msgctxt "#30026"
+msgid "Operation failed. Check local storage and Kodi compatibility."
+msgstr ""

@@ -1,0 +1,114 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Soap4.me Movies 0.1.0\n"
+"Language: ru_RU\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "#30000"
+msgid "Soap4.me Movies"
+msgstr "Soap4.me Movies"
+
+msgctxt "#30001"
+msgid "Login"
+msgstr "Логин"
+
+msgctxt "#30002"
+msgid "Password"
+msgstr "Пароль"
+
+msgctxt "#30003"
+msgid "Select family profile"
+msgstr "Выбрать семейный профиль"
+
+msgctxt "#30004"
+msgid "Movie title language"
+msgstr "Язык названий фильмов"
+
+msgctxt "#30005"
+msgid "English"
+msgstr "Английский"
+
+msgctxt "#30006"
+msgid "Russian"
+msgstr "Русский"
+
+msgctxt "#30007"
+msgid "Use InputStream Adaptive for .m3u8 when enabled"
+msgstr "Использовать InputStream Adaptive для .m3u8, если он включён"
+
+msgctxt "#30008"
+msgid "No profile"
+msgstr "Без профиля"
+
+msgctxt "#30009"
+msgid "Sync sample to Movies (up to 10)"
+msgstr "Добавить выборку в «Фильмы» (до 10)"
+
+msgctxt "#30010"
+msgid "Settings"
+msgstr "Настройки"
+
+msgctxt "#30011"
+msgid "Enter your login and password in settings."
+msgstr "Укажите логин и пароль в настройках."
+
+msgctxt "#30012"
+msgid "Session expired or login rejected. Check your credentials before trying again."
+msgstr "Сессия истекла или вход отклонён. Проверьте данные перед новой попыткой."
+
+msgctxt "#30013"
+msgid "The service denied this operation."
+msgstr "Сервис запретил эту операцию."
+
+msgctxt "#30014"
+msgid "The service is temporarily unavailable."
+msgstr "Сервис временно недоступен."
+
+msgctxt "#30015"
+msgid "Requests are paused. Try again later."
+msgstr "Запросы приостановлены. Повторите позже."
+
+msgctxt "#30016"
+msgid "Unexpected service response or invalid link."
+msgstr "Неожиданный ответ сервиса или неверная ссылка."
+
+msgctxt "#30017"
+msgid "Select or confirm your family profile in settings, then sync."
+msgstr "Выберите или подтвердите семейный профиль в настройках, затем запустите синхронизацию."
+
+msgctxt "#30018"
+msgid "Check Kodi 22 RC2 or later, the local information scraper and library permissions."
+msgstr "Проверьте версию Kodi (22 RC2 и выше), скрапер «Только локальная информация» и права на медиатеку."
+
+msgctxt "#30019"
+msgid "This library already has a different import. Use a separate Kodi profile with its own media information."
+msgstr "В медиатеке есть другая выборка. Используйте отдельный профиль Kodi с собственной медиатекой."
+
+msgctxt "#30020"
+msgid "Another operation is in progress. Try again later."
+msgstr "Дождитесь завершения текущей операции."
+
+msgctxt "#30021"
+msgid "To protect existing movies, switch off “Group the different versions of videos” in Kodi library settings before syncing."
+msgstr "Чтобы защитить чужие записи, перед импортом отключите группировку разных версий видео в настройках медиатеки Kodi."
+
+msgctxt "#30022"
+msgid "Profile confirmed. Run a manual sync."
+msgstr "Профиль подтверждён. Запустите синхронизацию вручную."
+
+msgctxt "#30023"
+msgid "No supported stream URL was received."
+msgstr "Не получен подходящий адрес потока."
+
+msgctxt "#30024"
+msgid "Scan requested for {} movies."
+msgstr "Запрошено сканирование. Фильмов в выборке — {}."
+
+msgctxt "#30025"
+msgid "Kodi will use the available metadata, which may be incomplete or out of date."
+msgstr "Kodi использует доступные данные. Они могут быть неполными или устаревшими."
+
+msgctxt "#30026"
+msgid "Operation failed. Check local storage and Kodi compatibility."
+msgstr "Операция не выполнена. Проверьте локальное хранилище и совместимость Kodi."
