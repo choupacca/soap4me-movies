@@ -33,14 +33,25 @@ The ten-movie build installed on Kodi 22. The first attempt failed during sign-i
 
 With ISA installed and enabled, Ask quality offered a stream picker. One previously failing movie started promptly at HEVC 720p and at the top quality. Adaptive began at 720p and moved to UHD. The native Select Program menu disappeared. Full ten-film ISA coverage and the original cause of the failures remain unverified.
 
+The full-catalog build imported 1,510 movies in 104 seconds. The add-on database grew from 0.50 to 0.97 MiB. Posters and grouping worked. Newly imported movies lacked plots and cast, and sets lacked artwork. Starting a movie did not update its library card. The tester could not access **Refresh**.
+
 ## Full-catalog acceptance on Kodi 22
 
 1. Use a dedicated test library. Upgrade over the original installation without deleting data. Check **Add-on status** before syncing. Record the profile, catalog and imported counts, database size and last update. Before the first new sync a legacy profile may show its ID.
-2. Run **Sync all movies to the library** once. Time the interval from selection to Kodi finishing the scan. Check status again after completion. Compare the counts, verify the original URLs still work, and inspect one newly added movie with and without UHD. Check artwork, actors, genre, set, title, ratings and runtime. A sparse card should gain available missing fields after playback and a local **Information → Refresh**.
+2. Run **Sync all movies to the library** once. Time the interval from selection to Kodi finishing the scan. Check status again after completion. Compare the counts, verify the original URLs still work, and inspect one newly added movie with and without UHD. Check artwork, actors, genre, set, title, ratings and runtime. Check whether Refresh is available and record any differences after playback.
 3. Start a movie, stop after several minutes, add a favorite and mark another watched locally. Sync again within an hour. Confirm stable counts, favorites, watch status, positions and Recently added dates. Try a language change separately. The add-on must not send personal marks or positions.
 4. On the next manual refresh after one hour, check for new entries and the new fetch timestamp. Absent IDs stay in Kodi. Check continued library browsing during a network outage. Avoid deliberately triggering server rate limits.
 5. Check Adaptive, Ask quality and Kodi native on the same movies. Compare startup time, resolution, codec, seek, audio, subtitles and resume. Check one resolution cap. A global ISA limit may be stricter.
 6. Verify playback is blocked if the service profile changes elsewhere. Reconfirm the intended selection. In a separate test library verify a different viewer has independent history. A mixed library must refuse sync when automatic version grouping is enabled.
+
+## Metadata acceptance
+
+These checks apply to the [proposed import](metadata.md#proposed-import-sequence). Use synthetic responses offline and an isolated Kodi library for device checks.
+
+1. Compare a new movie with a previously imported one. Verify English title, Russian plot, original title, cast and genres. Include a missing translation, HTML entities, an empty cast and a runtime in hours and minutes.
+2. Cancel after a successful detail, then resume manually. Confirm completed IDs and valid empty fields cause no repeat calls. Exercise a mismatched ID, a profile change and HTTP 429. Check the request budget and confirm no stream URL or playback position enters the cache.
+3. Refresh the catalog and reorder films. Verify the richer fields, HTTPS poster and stable URLs survive. Compare the same square cover in Poster and Wall. Check the first film's poster on an empty set. Leave existing artwork and mixed sets untouched.
+4. For existing cards verify changes in Kodi itself, including cast. Compare movie IDs, URLs, play counts, resume points, favorites, date added, versions and manual art before and after. Check for duplicates and unrelated changes. Stop wider testing if local state is lost.
 
 ## Safe diagnostics
 
