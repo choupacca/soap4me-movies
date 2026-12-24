@@ -108,22 +108,57 @@ def status(store, directory, profile, strings):
     return "\n".join(lines)
 
 
+def scan_rows(store, path):
+    """Pass set.poster to the native scanner only when creating a new set."""
+    first = {}
+    for mid, movie in store.movies():
+        name = movie.get("set")
+        if name and movie.get("poster"):
+            candidate = (movie.get("year", 10000), int(mid), movie["poster"])
+            first[name] = min(first.get(name, candidate), candidate)
+    if first:
+        try:
+            if movie_count() != movie_count(path):
+                first.clear()  # A mixed library may contain a renamed or shared set.
+            else:
+                sets = rpc("VideoLibrary.GetMovieSets", properties=["title"])
+                for entry in sets.get("sets", []):
+                    first.pop(entry["title"], None)
+        except (Problem, KeyError, AttributeError, TypeError, ValueError):
+            first.clear()
+    for mid, movie in store.movies():
+        name = movie.get("set")
+        if name in first:
+            movie["set_poster"] = first[name][2]
+        yield mid, movie
+
+
 def item(mid, movie, russian, url):
     label = title(movie, russian)
     result = xbmcgui.ListItem(label=label, path=url, offscreen=True)
     result.setProperty("IsPlayable", "true")
     info = result.getVideoInfoTag()
     info.setMediaType("movie")
+    for service in ("imdb", "kinopoisk"):
+        if movie.get(service + "_id"):
+            info.setUniqueID(movie[service + "_id"], service, False)
     info.setUniqueID(mid, "soap4me", True)
     info.setTitle(label)
     for key, setter in (("title_original", info.setOriginalTitle), ("year", info.setYear),
                         ("plot", info.setPlot), ("genres", info.setGenres),
                         ("countries", info.setCountries), ("directors", info.setDirectors),
+                        ("writers", info.setWriters), ("interests", info.setTags),
+                        ("content_rating", info.setMpaa),
                         ("duration", info.setDuration), ("set", info.setSet)):
         if movie.get(key):
             setter(movie[key])
+    art = {}
     if movie.get("poster"):
-        result.setArt({"poster": movie["poster"], "thumb": movie["poster"]})
+        art.update(poster=movie["poster"], thumb=movie["poster"])
+    if movie.get("set_poster"):
+        art["set.poster"] = movie["set_poster"]
+    if art:
+        result.setArt(art)
     if movie.get("actors"):
         info.setCast([xbmc.Actor(name) for name in movie["actors"]])
     default = True

@@ -14,7 +14,7 @@ import xbmcvfs
 
 from movies import library
 from movies.api import Client, account_id
-from movies.catalog import metadata, prepare, verify_profile, web_url
+from movies.catalog import detail_metadata, metadata, prepare, verify_profile, web_url
 from movies.storage import Problem, storage
 
 NAME = "Soap4.me Movies"
@@ -106,6 +106,47 @@ def play(handle, mid, movie, url, russian, addon):
         log("player=observation-unavailable")
 
 
+def download_details(client, store, profile, strings):
+    """Complete only the new IDs. A cancelled sync leaves the previous scan intact."""
+    pending = store.pending()
+    if not pending:
+        store.publish()
+        return 0
+    store.checkpoint()
+    total = store.batch_size()
+    skipped = 0
+    checked = time.monotonic()
+    monitor = xbmc.Monitor()
+    progress = xbmcgui.DialogProgress()
+    progress.create(NAME, strings(30064).format(len(pending)))
+    try:
+        for index, mid in enumerate(pending, total - len(pending)):
+            progress.update(100 * index // total, strings(30065).format(index, total))
+            if progress.iscanceled() or monitor.waitForAbort(1) or progress.iscanceled():
+                raise Problem(30066)
+            if time.time() >= client.until:
+                raise Problem(30030)
+            if time.monotonic() - checked >= 600:
+                verify_profile(client, store, profile)
+                checked = time.monotonic()
+            try:
+                detail = client.description(int(mid))
+            except Problem as exc:
+                if exc.args[0] != 30067:
+                    raise
+                # A film can disappear between the catalog and its detail request.
+                skipped += 1
+                continue
+            store.finish(mid, detail_metadata(mid, detail))
+            store.checkpoint()
+        if progress.iscanceled():
+            raise Problem(30066)
+        store.publish()
+        return skipped
+    finally:
+        progress.close()
+
+
 def main(argv):
     addon = xbmcaddon.Addon()
     strings = addon.getLocalizedString
@@ -150,7 +191,7 @@ def main(argv):
                         xbmcplugin.endOfDirectory(handle, succeeded=False)
                         return
                     started = time.monotonic()
-                    library.listing(handle, path, store.movies(), russian, total)
+                    library.listing(handle, path, library.scan_rows(store, path), russian, total)
                     log(f"listing ms={int(1000 * (time.monotonic() - started))}")
                 else:
                     xbmcplugin.endOfDirectory(handle, succeeded=False)
@@ -174,6 +215,15 @@ def main(argv):
                 existing = library.existing(profile)
                 library.check_grouping(existing)
                 warning = prepare(client, store, profile)
+                if warning and store.batch_size():
+                    raise Problem(warning)
+                skipped = download_details(client, store, profile, strings)
+                if not store.count():
+                    raise Problem(30067)
+                if time.monotonic() - started >= 60:
+                    # Recheck the local library after a long import.
+                    existing = library.existing(profile)
+                    library.check_grouping(existing)
                 if existing and store.get("russian") != russian:
                     library.update_titles(profile, store, russian)
                 store.put("russian", russian)
@@ -201,6 +251,8 @@ def main(argv):
             library.scan(profile)
             elapsed = int(1000 * (time.monotonic() - started))
             log(f"sync queued={total} existing={existing} api_requests={client.requests} ms={elapsed}")
+            if skipped:
+                xbmcgui.Dialog().ok(NAME, strings(30068).format(skipped))
             if warning:
                 xbmcgui.Dialog().ok(NAME, strings(warning) + " " + strings(30025))
             xbmcgui.Dialog().notification(NAME, strings(30024).format(total))

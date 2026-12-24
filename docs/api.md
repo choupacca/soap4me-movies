@@ -15,7 +15,7 @@ On Google TV the original project could load profiles, movies and posters. Some 
 | POST `/family/set/{fid}/` | User selects an existing profile. Form field `fid` | Success followed by matching GET |
 | POST `/family/unset` | User selects No profile. Empty form and no trailing slash | Success followed by `selected: null` |
 | GET `/movies/` | Manual sync with missing or expired catalog | Array with at least one usable movie. A positive ID and a title are required |
-| GET `/movies/description/{id}/` | Playback only | Object with a matching ID if present and a fresh `stream_url` |
+| GET `/movies/description/{id}/` | New movie during manual sync, or playback | Import requires the requested ID and recognized detail fields. Playback requires a fresh `stream_url` and checks the ID if supplied. |
 
 Forms use `application/x-www-form-urlencoded`. The client identifies Kodi, its own add-on ID and version in User-Agent, following the [earlier Kodi client](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L586-L591) and [soap4me-proxy](https://github.com/eschava/soap4me-proxy/blob/dadcffc8199b138dd7aa30f088c5b0775c364a2a/service.py#L347-L355). Server enforcement is unknown. The success checks accept `1`, `"1"` and `true`, consistent with [Kodi](https://github.com/choupacca/Kodi/blob/b87746657e98f497d02d209f2d019812b726fbda/addon.py#L843-L857) and [Soap4Samsung](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L347-L354). The [original Kodi plugin](https://github.com/Soap4me/Kodi/blob/571d6125a1a7473427f223de77c7efa08d378a1a/addon.py#L369-L415) documents token and cookie handling. The [earlier movie implementation](https://github.com/choupacca/Kodi/blob/cf89370e796d43a59341d873535d980748408940/addon.py#L1071-L1298) uses the description endpoint for playback.
 
@@ -23,7 +23,7 @@ The client sends `X-API-TOKEN` and matching cookies after login. It skips a sepa
 
 ## Fields and limits of evidence
 
-The [movie metadata study](metadata.md) compares 1,510 catalog entries with ten matching detail responses and maps all 39 observed fields. Only the detail responses supplied plots and cast. The [proposed manual import](metadata.md#proposed-import-sequence) has a separate request estimate. The table below describes the current add-on.
+The [movie metadata study](metadata.md) compares 1,510 catalog entries with ten matching detail responses and maps all 39 observed fields. Only the detail responses supplied plots and cast. See the [manual import sequence](metadata.md#manual-import-sequence) for caching and recovery.
 
 - [Samsung family operations](https://github.com/xmatic-squad/soap4samsung/blob/0421e3e60523040cfa05558fc09804ea48a14e51/app/api.js#L410-L440) illustrate `{"family":[{"fid":"7","name":"Home"}],"selected":{"fid":7}}`. An empty list with explicit `selected: null` is valid. Missing selection, unknown IDs and network errors do not establish an empty profile.
 - [English](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/en.js#L225-L226) and [Russian](https://github.com/a-ignatov-parc/tvos-soap4.me/blob/9e870b0b08a643a324ed7cdc13da415871ca4516/src/localization/ru.js#L220-L221) tvOS localizations use `title` and `title_ru`. English preference falls back to `title_original` then `title_ru`. Russian falls back to `title` then `title_original`. Original language may vary. Only an actual original is passed as original title.
@@ -32,15 +32,17 @@ The [movie metadata study](metadata.md) compares 1,510 catalog entries with ten 
 
 ## Requests per action
 
-With a valid session, the count is independent of the number of movies. Add one POST when login is needed. The counts exclude Kodi artwork retrieval, ISA manifests and media traffic.
+With a valid session, N counts new or pending detail requests. V counts extra profile checks after each ten minutes of active downloading. Add one POST when login is needed. The counts exclude Kodi artwork retrieval, ISA manifests and media traffic.
 
 | Action | API calls |
 | --- | ---: |
 | Open the add-on, read status, browse Kodi, scan the committed snapshot, check existence or refresh a card | 0 |
 | Confirm current profile / switch to another | 1 / 3 |
-| First sync or refresh after one hour | 2 (family and catalog) |
-| Repeat within the hour, including expansion of a fresh legacy catalog | 1 (family) |
+| First sync or refresh after one hour | 2 + N + V (family, catalog, details and rechecks) |
+| Repeat within the hour, including expansion of a fresh legacy catalog | 1 + N + V |
 | Start a movie | 2 (family and description) |
 | Pause, seek, stop, mark watched or add to favorites | 0 |
 
-From a fresh install to the first scan request, expect four calls with the current profile or six when switching. No sync fetches individual descriptions. Failures can shorten the sequence. A pending rate limit prevents network requests.
+For 1,510 new films the sync costs 1,512 + V calls. A clean install adds two calls for sign-in and current profile selection, or four when switching. Once complete, a repeat with no changes costs one call within the hour or two after expiry. Each new detail adds one call. The one-second pause before each detail is a conservative client choice. Service limits are unknown.
+
+HTTP 404 on an individual movie defers it until the next manual sync. Other detail errors stop the operation. Completion markers survive a restart and an expired catalog. A rate limit prevents further requests until the recorded deadline.

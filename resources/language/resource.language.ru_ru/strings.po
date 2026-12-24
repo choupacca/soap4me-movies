@@ -204,3 +204,23 @@ msgstr "1080p"
 msgctxt "#30049"
 msgid "2160p"
 msgstr "2160p"
+
+msgctxt "#30064"
+msgid "Downloading metadata for {} movies. You can cancel and resume later."
+msgstr "Загрузка данных для {} фильмов. Можно отменить и продолжить позже."
+
+msgctxt "#30065"
+msgid "Movie details — {} of {} processed[CR]Cancel to pause. Run sync again to resume."
+msgstr "Сведения о фильмах — обработано {} из {}[CR]Отмените для паузы. Запустите синхронизацию снова, чтобы продолжить."
+
+msgctxt "#30066"
+msgid "Progress saved. Run sync again to finish the import."
+msgstr "Прогресс сохранён. Запустите синхронизацию снова, чтобы завершить импорт."
+
+msgctxt "#30067"
+msgid "Movie details unavailable (HTTP 404)."
+msgstr "Сведения о фильме недоступны (HTTP 404)."
+
+msgctxt "#30068"
+msgid "Skipped {} unavailable movies (HTTP 404). Next manual sync will check them again."
+msgstr "Пропущено недоступных фильмов (HTTP 404) — {}. Следующая ручная синхронизация проверит их снова."

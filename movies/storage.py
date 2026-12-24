@@ -13,6 +13,15 @@ class Temporary(Problem):
     pass
 
 
+def merge(base, update):
+    merged = {**base, **update}
+    for key in ("poster", "small"):
+        old, new = base.get(key, ""), update.get(key, "")
+        if old.startswith("https://") and new == old.replace("https:", "http:", 1):
+            merged[key] = old
+    return merged
+
+
 class Store:
     def __init__(self, db):
         self.db = db
@@ -43,8 +52,45 @@ class Store:
         self.db.execute("REPLACE INTO movies VALUES (?,?)",
                         (mid, json.dumps(movie, ensure_ascii=False, separators=(",", ":"))))
 
+    def restart_batch(self):
+        # Drop only unfinished rows. Withdrawn IDs should not cause new requests.
+        self.db.execute("DELETE FROM incoming WHERE ready=0")
+
+    def batch_size(self):
+        return self.db.execute("SELECT COUNT(*) FROM incoming").fetchone()[0]
+
+    def stage(self, mid, movie):
+        # A completed row survives cancellation and a later catalog refresh.
+        self.db.execute("INSERT OR IGNORE INTO incoming(mid,data) VALUES (?,?)",
+                        (mid, json.dumps(movie, ensure_ascii=False)))
+
+    def pending(self):
+        return [row[0] for row in self.db.execute("SELECT mid FROM incoming WHERE ready=0 ORDER BY rowid")]
+
+    def finish(self, mid, extra):
+        row = self.db.execute("SELECT data FROM incoming WHERE mid=?", (mid,)).fetchone()
+        movie = merge(json.loads(row[0]), extra)
+        self.db.execute("UPDATE incoming SET data=?, ready=1 WHERE mid=?",
+                        (json.dumps(movie, ensure_ascii=False, separators=(",", ":")), mid))
+
+    def publish(self):
+        self.db.execute("INSERT OR IGNORE INTO movies SELECT mid,data FROM incoming WHERE ready=1 ORDER BY rowid")
+        self.db.execute("DELETE FROM incoming WHERE ready=1")
+
+    def checkpoint(self):
+        # Keep each completed movie durable without exposing a partial scan.
+        version = self.db.execute("PRAGMA data_version").fetchone()
+        self.db.commit()
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            raise Problem(30020) from None
+        if version != self.db.execute("PRAGMA data_version").fetchone():
+            # A different writer changed the snapshot or profile between transactions.
+            raise Problem(30020)
+
     def enrich(self, mid, movie, extra):
-        enriched = {**extra, **movie}
+        enriched = merge(extra, movie)
         if enriched != movie:
             legacy = self.get("sample", {})
             if mid in legacy:
@@ -56,6 +102,7 @@ class Store:
 
     def reset_catalog(self):
         self.db.execute("DELETE FROM movies")
+        self.db.execute("DELETE FROM incoming")
         self.put("catalog", {})
         self.put("sample", {})
 
@@ -68,6 +115,8 @@ def storage(directory, write=False):
         try:
             db.execute("CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS movies(mid TEXT PRIMARY KEY, data TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS incoming("
+                       "mid TEXT PRIMARY KEY, data TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0)")
             if write:
                 db.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError:

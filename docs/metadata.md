@@ -1,12 +1,12 @@
 # Movie metadata and artwork
 
-**Decision.** Use Soap4.me for movie data and artwork. The primary library experience is English titles with Russian plots. Use the first film's poster for a set that has no artwork. Kodi displays the library and caches images. Keep the local metadata loader, without TMDb, external scraping or title matching.
+**Decision.** Use Soap4.me for movie data and artwork. The primary library experience is English titles with Russian plots. Use the first film's poster when creating a set. Kodi displays the library and caches images. Keep the local metadata loader, without TMDb, external scraping or title matching.
 
 ## Why the fast import lacked plots
 
 On Kodi 22 on Google TV, the library went from 10 to 1,510 imported films in 104 seconds. The add-on database grew from 0.50 to 0.97 MiB. That measurement excludes Kodi's video database and image cache. Movies had posters and grouped into sets. New cards lacked plots and cast, and sets lacked posters.
 
-One catalog response contained image **addresses** for every film. Kodi can fetch those images separately as needed. The catalog contained no plot, cast, director, writer or genre fields. The initial ten-film trial fetched individual descriptions. The full-catalog sync makes zero description requests. See [current request counts](api.md#requests-per-action).
+One catalog response contained image **addresses** for every film. Kodi can fetch those images separately as needed. The catalog contained no plot, cast, director, writer or genre fields. The initial ten-film trial fetched individual descriptions. The earlier catalog-only sync made zero description requests. See [current request counts](api.md#requests-per-action).
 
 Playback already needs a fresh description. [The add-on cache](../movies/storage.py) gains missing static fields from that response. Kodi keeps its own copy of an imported card. Starting and stopping a film left the library card unchanged, and the tester had no **Information → Refresh** button. A normal scan skips known paths. See [the scan and refresh paths](architecture.md#a-native-source-for-kodi-22).
 
@@ -14,7 +14,7 @@ Playback already needs a fresh description. [The add-on cache](../movies/storage
 
 We compared a user-supplied snapshot of GET `/movies/` (1,510 unique IDs, 1,242,077 bytes) with ten GET `/movies/description/{id}/` responses (37,646 bytes combined). All ten IDs matched. Selection included sparse entries, franchises and UHD films. Counts out of ten describe only this sample. The observations complement the [client references](api.md#fields-and-limits-of-evidence). Raw payloads stay outside the repository.
 
-Each list entry had 24 top-level keys and each detail had 38. They shared 23 keys. The following tables cover all 39 distinct keys. The last column describes the intended mapping, including work still to do.
+Each list entry had 24 top-level keys and each detail had 38. They shared 23 keys. The following tables cover all 39 distinct keys. The last column describes the mapping and fields intentionally left unused.
 
 ### Shared fields and the catalog flag
 
@@ -54,7 +54,7 @@ Use the first nonblank value in each row. Language selection must leave the movi
 | **Russian plot (default)** | `description_ru` → `description` |
 | English plot if requested later | `description` → `description_ru` |
 
-The [current normalizer](../movies/catalog.py) already selects a Russian-first plot but retains only that one text. Keeping both would allow local reselection without another API request. Decode HTML entities once on input. Nine movies had entities in a title and five sampled English plots had them.
+The [normalizer](../movies/catalog.py) keeps both texts when available and selects the Russian plot first. There is no separate plot setting. It decodes HTML entities once on input. Nine movies had entities in a title and five sampled English plots had them.
 
 ## Artwork and sets
 
@@ -62,17 +62,21 @@ The apparent difference between list and detail covers was the scheme. For both 
 
 Kodi 22 Estuary's [Poster](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/addons/skin.estuary/xml/View_51_Poster.xml#L47-L54) and [Wall](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/addons/skin.estuary/xml/View_500_Wall.xml#L25-L38) views share a [portrait poster control with scale enabled](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/addons/skin.estuary/xml/View_54_InfoWall.xml#L279-L301). Kodi [scales to fill](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/guilib/GUITexture.cpp#L460-L498) and [clips the overflow](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/guilib/GUITexture.cpp#L225-L232). A square image loses its left and right edges in this layout. The exact TV view remains unknown.
 
-Today [the adapter](../movies/library.py) uses the large image for both poster and thumbnail, falling back to small. An offline merge retained the earlier HTTP poster in all ten cases. Preserve both supplied sizes in future. Prefer a supplied HTTPS reference for the same host and path, including after a later catalog refresh. Leave cropping to Kodi. Check thumbnail quality on TV before changing the current mapping.
+[The adapter](../movies/library.py) uses the large image for both poster and thumbnail, falling back to small. It retains both supplied sizes and prefers HTTPS for the same host and path across refreshes. Kodi handles cropping.
 
-The 597 franchise members span 173 names, of which 169 have multiple films. Use the **first film by release year** as the poster source for an empty set. Proposed tie-breaker for the same year is the lowest numeric Soap4.me ID. Put unknown years last and skip unusable artwork. Reuse an existing poster URL without further API calls. Only fill missing art on sets verified to belong entirely to this source. Preserve existing artwork and skip mixed or uncertain sets. Kodi exposes an art parameter on [SetMovieSetDetails](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/interfaces/json-rpc/schema/methods.json#L4576-L4606). Device testing is pending.
+The 597 franchise members span 173 names, of which 169 have multiple films. For a new set take the first usable poster by release year, with unknown years last and numeric movie ID breaking ties. Pass the same URL on every member as `set.poster` so scan order does not matter. Skip this artwork in mixed libraries, for known sets or if set ownership cannot be checked. No separate set edits or extra Soap4.me requests are needed.
 
-## Proposed import sequence
+Kodi's [plugin loader](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/tags/VideoTagLoaderPlugin.cpp#L19-L31) reads item art. The [scanner](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/VideoInfoScanner.cpp#L2342-L2361) can filter remote set art when explicitly configured. Kodi [stores set-prefixed art on the collection](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/VideoDatabase.cpp#L2540-L2555). Actual set rendering needs a device test.
 
-The current sync remains catalog-only. The steps below describe a future manual operation. Service rate limits and safe updates of existing Kodi cards still need validation.
+## Manual import sequence
 
-1. Reuse the verified profile's catalog and cached details. Validate a small sample first. Never trigger a description download from browsing, scanning or Kodi startup.
-2. Fetch missing details one at a time with progress and cancellation. Persist only approved static fields plus a completion marker per successful ID. An empty cast can be valid. A failed or mismatched response stays pending. Reuse valid playback details. Resume from saved progress on the next explicit run.
-3. Stop on profile uncertainty, expired credentials or rate limits. Respect Retry-After. Avoid background retries. Preserve earlier details, HTTPS artwork and retained films across catalog updates.
-4. Supply complete local tags on first import. For existing entries test a few verified movies in an isolated library before wider use. Kodi's [SetMovieDetails](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/interfaces/json-rpc/schema/methods.json#L4357-L4575) accepts plot but lacks a cast parameter. The [refresh job](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/jobs/VideoLibraryRefreshingJob.cpp#L679-L748) can delete and recreate records. Verify [library preservation](testing.md#metadata-acceptance) before relying on it. Never edit Kodi's database directly.
+1. Check the source and viewer, then reuse the catalog for one hour. Retain all known films and their stable URLs. A new card already carrying a plot and cast, director and genre lists needs no detail call.
+2. Stage new sparse films. Download details sequentially with a one-second pause before each request. Require a matching ID and recognizable fields. Keep only static metadata. Commit after each success, even with empty optional fields.
+3. Recheck the family profile during long runs. Pause on cancellation, profile uncertainty, expired credentials, rate limits or other failures. HTTP 404 leaves that film pending while the others proceed. Resume manually. See [request counts](api.md#requests-per-action).
+4. Publish prepared cards and ask Kodi to scan only this source. Scans, browsing and startup never initiate description downloads. The previous scan remains usable during a download.
 
-With a valid session, one profile check and N missing descriptions, a combined run would cost **2 + N** API calls with a catalog fetch or **1 + N** with a fresh catalog. At N = 1,510 that is 1,512 calls with a catalog fetch. Add any login or further profile checks separately. Image and media requests are outside these counts. No safe request cadence or full-detail import time has been measured.
+### Existing library cards
+
+The agreed trial starts with an empty library and fresh add-on data. Repeated sync leaves imported cards in place apart from the existing explicit title-language change. Rebuilding an empty library with this build's completed cache reuses the saved descriptions.
+
+Updating legacy cards in place is deferred. Kodi's [SetMovieDetails](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/interfaces/json-rpc/schema/methods.json#L4357-L4575) accepts plot but lacks a cast parameter. The [refresh job](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/jobs/VideoLibraryRefreshingJob.cpp#L679-L748) can delete and recreate records. The add-on does not invoke that job or edit Kodi's database.

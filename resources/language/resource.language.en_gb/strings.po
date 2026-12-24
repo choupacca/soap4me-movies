@@ -204,3 +204,23 @@ msgstr ""
 msgctxt "#30049"
 msgid "2160p"
 msgstr ""
+
+msgctxt "#30064"
+msgid "Downloading metadata for {} movies. You can cancel and resume later."
+msgstr ""
+
+msgctxt "#30065"
+msgid "Movie details — {} of {} processed[CR]Cancel to pause. Run sync again to resume."
+msgstr ""
+
+msgctxt "#30066"
+msgid "Progress saved. Run sync again to finish the import."
+msgstr ""
+
+msgctxt "#30067"
+msgid "Movie details unavailable (HTTP 404)."
+msgstr ""
+
+msgctxt "#30068"
+msgid "Skipped {} unavailable movies (HTTP 404). Next manual sync will check them again."
+msgstr ""

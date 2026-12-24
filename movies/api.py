@@ -105,6 +105,8 @@ class Client:
             if status == 401:
                 self.store.put("session", None)
                 raise Problem(30012) from None
+            if event == "description" and status == 404:
+                raise Problem(30067) from None
             if status == 408 or 500 <= status < 600:
                 raise Temporary(30014) from None
             raise Problem(30013 if status == 403 else 30016) from None

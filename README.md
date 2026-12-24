@@ -4,7 +4,7 @@ Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular 
 
 **0.1.0** · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
 
-The first Google TV trial confirmed sign-in, family profiles, import of ten movies with artwork and metadata, and playback. Google TV imported 1,510 of 1,510 movies in 104 seconds. Newly imported cards lacked plots and cast. Collection artwork was missing. Try it in a separate Kodi profile first. A manual sync can add thousands of entries. The add-on has no bulk removal command.
+**Full metadata trial.** Start with an empty test library and fresh add-on data. A manual sync prepares new films with Soap4.me plots, cast and artwork before Kodi scans them. It keeps existing Kodi cards and missing films. It does not repair sparse cards from the catalog-only trial. See [measurements and limitations](docs/testing.md).
 
 ## Install or update
 
@@ -13,16 +13,16 @@ The first Google TV trial confirmed sign-in, family profiles, import of ten movi
 3. In Kodi choose **Add-ons → Install from zip file**. Select the built ZIP. If Kodi requires unknown sources, restore the previous setting after installation.
 4. For HLS playback install and enable **InputStream Adaptive 22** from the Kodi repository. The add-on uses the native player when ISA is unavailable.
 
-Upgrading the ten-movie build? Install over it and keep your add-on data. Existing library URLs and saved metadata carry over. Only **Sync all movies to the library** expands the old sample. Do not delete `movies.db`. It also holds the library binding.
+Use a separate Kodi profile with its own media information and add-on settings to keep a previous library intact. Uninstalling alone may leave add-on data or library entries. Deleting the add-on database breaks the link to those existing entries and discards saved progress. The add-on never clears a library.
 
 ## Use
 
 1. Enter your Soap4.me login and password in the add-on settings. Select **Select family profile**, then your profile or **No profile**. This action saves the settings. Changing the selection can change the active profile on the service.
-2. Choose **Movie title language** (English or Russian). Open the video add-on and select **Sync all movies to the library**. Wait for Kodi to finish scanning. The first notification only confirms the scan request.
+2. Choose **Movie title language** (English by default). Plots prefer Russian, with English as fallback. Select **Sync all movies to the library**. The first download takes at least 25 minutes for 1,510 new films, plus network time and the Kodi scan. Cancel to pause and select sync again to resume. Keep Kodi running while downloading. After the scan notification, wait for the Kodi scanner to finish.
 3. Open **Movies → Titles**. New entries appear in Kodi's **Recently added** according to their local import date. Repeating the sync keeps the same URLs and leaves missing films in the library.
 4. Open **Settings → Add-on status** inside the add-on to see the last confirmed profile, current catalog count, imported count for this source, local database size and last successful catalog fetch in local time. No Soap4.me requests are made for this dialog.
 
-The catalog stays fresh for one hour. Repeating the action sooner reuses it. The scanner reads cached metadata without fetching individual descriptions. The measured catalog supplied posters and set names but omitted cast and plot. Playback fills missing cached fields from the response it already needs. The existing Kodi library card stays unchanged after playback. The Google TV tester could not access **Refresh**.
+Manual sync reuses the catalog for an hour. It requests details only for new movies and unfinished downloads. You can rebuild an empty library from the same add-on cache without re-downloading completed descriptions. Playback requests a fresh stream. The add-on never stores stream links or server resume points.
 
 **One viewer per library.** Use a separate Kodi profile with separate media information and add-on settings for another viewer. If unrelated movies already exist, turn off **Group the different versions of videos** in Kodi's library settings until the import finishes. This prevents accidental merging with other copies. The add-on never changes this setting.
 

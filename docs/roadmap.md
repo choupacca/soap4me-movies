@@ -4,11 +4,11 @@
 
 Manual sync reached 1,510 of 1,510 movies in 104 seconds. Posters and set grouping worked. The [metadata study](metadata.md) explains why new library cards lacked cast and plots and why playback alone did not update them. See [device results](testing.md#reported-on-google-tv) for playback coverage.
 
-## Next stage — movie metadata
+## Current trial — full metadata on first import
 
-1. Use Soap4.me alone. Preserve English titles with Russian plots, both translations when available, stable IDs and original artwork. Fill empty set posters from the first film by release year.
-2. Test complete first imports and updates of a few existing cards separately. Verify cast, set artwork and [preservation of local library data](testing.md#metadata-acceptance) on Kodi 22.
-3. Measure a small manual download of missing details before considering a larger run. Validate cancellation, resume, request pacing and rate-limit handling. Keep routine sync catalog-only and browsing offline.
+1. Start with a clean test library. Verify English titles, Russian plots, credits and first-film set artwork on Google TV using [the device checks](testing.md#metadata-acceptance).
+2. Measure the download and Kodi scan separately. Check cancellation, manual resume and cache reuse on a second sync. Monitor service limits without deliberately causing errors.
+3. Preserve existing cards. Defer in-place refresh of ratings, corrections and missing legacy data until there is a concrete need and a safe way to preserve local history, versions and artwork.
 
 ## Later — watched status
 
