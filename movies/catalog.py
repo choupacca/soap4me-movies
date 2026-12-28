@@ -148,20 +148,23 @@ def verify_profile(client, store, profile):
 def prepare(client, store, profile):
     """Prepare a new snapshot without changing the published cards."""
     cached = store.get("catalog", {})
-    rows = cached.get("rows")  # Full list cached by the ten-movie build.
+    rows = None
     updated = cached.get("at", 0)
     warning = None
     try:
         verify_profile(client, store, profile)
-        if not cached or time.time() - updated >= HOUR:
+        # The ten-movie trial cached a full list without a post-fetch check.
+        if not cached or "rows" in cached or time.time() - updated >= HOUR:
             rows = normalize(client.catalog())
-            updated = time.time()
     except Temporary as exc:
         if not cached or not store.get("verified"):
             raise
         warning = exc.args[0]
 
     if rows is not None:
+        # Never stage rows or advance the TTL until the same viewer is confirmed.
+        verify_profile(client, store, profile)
+        updated = time.time()
         # Keep previous cards even when an ID disappears from the service.
         for mid, movie in store.get("sample", {}).items():
             movie.pop("checked", None)

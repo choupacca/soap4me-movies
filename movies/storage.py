@@ -162,9 +162,13 @@ def storage(directory, write=False):
                        "mid TEXT PRIMARY KEY, data TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0, download TEXT)")
             if write:
                 db.execute("BEGIN IMMEDIATE")
-                # Upgrade interrupted 0.1.0 imports without clearing the catalog.
-                if "download" not in {row[1] for row in db.execute("PRAGMA table_info(incoming)")}:
-                    db.execute("ALTER TABLE incoming ADD COLUMN download TEXT")
+                if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+                    # Neither earlier schema verified the catalog before staging it.
+                    if "download" not in {row[1] for row in db.execute("PRAGMA table_info(incoming)")}:
+                        db.execute("ALTER TABLE incoming ADD COLUMN download TEXT")
+                    if db.execute("DELETE FROM incoming").rowcount:
+                        db.execute("DELETE FROM state WHERE key='catalog'")
+                    db.execute("PRAGMA user_version=1")
         except sqlite3.OperationalError:
             raise Problem(30020) from None
         try:

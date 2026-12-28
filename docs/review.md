@@ -8,6 +8,10 @@ Review [PR #1](https://github.com/choupacca/soap4me-movies/pull/1) in `choupacca
 
 Run the [offline checks](testing.md#offline-checks), report the Python version and compare the ZIP contents with the runtime imports. Repeat the runtime tests against the extracted ZIP with the source checkout off the Python import path. Check English and Russian UI messages with real placeholders. Tests simulate Kodi and the network. The [device observations](testing.md#reported-on-google-tv) indicate what has actually been exercised on Google TV.
 
+## Recheck after the second review
+
+Create interrupted imports with `c9f056c` and `d4c80ad`. Include a ready description from a different viewer and a catalog title from a mismatched profile. Upgrade each database and confirm that only unpublished work restarts, the source URL survives and the next cancellation is resumable. Test a mismatch and a timeout immediately after fetching a new list. Check the timestamp, staged data, scanner visibility and requests after restoring the viewer.
+
 ## Recheck after the first review
 
 Reproduce the original findings from `c9f056c` against the current head. Force a mismatch on the final profile check and on a periodic check. Restore the viewer and verify which descriptions are requested again. Compare with a timeout. Cancel a mixed catalog, resume after expiry with a missing IMDb ID and check Russian plots after English-only updates. Simulate shutdown during the last request and just before scan submission.
