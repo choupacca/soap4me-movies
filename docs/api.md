@@ -32,17 +32,19 @@ The [movie metadata study](metadata.md) compares 1,510 catalog entries with ten 
 
 ## Requests per action
 
-With a valid session, N counts new or pending detail requests. V counts extra profile checks after each ten minutes of active downloading. Add one POST when login is needed. The counts exclude Kodi artwork retrieval, ISA manifests and media traffic.
+With a valid session, N counts new or pending detail requests. V counts periodic profile checks during downloads, at ten-minute intervals. F is one final profile check if at least one detail succeeded in this run, otherwise zero. These totals assume sync runs to completion. Add one POST when login is needed. The counts exclude Kodi artwork retrieval, ISA manifests and media traffic.
 
 | Action | API calls |
 | --- | ---: |
 | Open the add-on, read status, browse Kodi, scan the committed snapshot, check existence or refresh a card | 0 |
 | Confirm current profile / switch to another | 1 / 3 |
-| First sync or refresh after one hour | 2 + N + V (family, catalog, details and rechecks) |
-| Repeat within the hour, including expansion of a fresh legacy catalog | 1 + N + V |
+| First sync or refresh after one hour | 2 + N + V + F (family, catalog, details and rechecks) |
+| Repeat within the hour, including expansion of a fresh legacy catalog | 1 + N + V + F |
 | Start a movie | 2 (family and description) |
 | Pause, seek, stop, mark watched or add to favorites | 0 |
 
-For 1,510 new films the sync costs 1,512 + V calls. A clean install adds two calls for sign-in and current profile selection, or four when switching. Once complete, a repeat with no changes costs one call within the hour or two after expiry. Each new detail adds one call. The one-second pause before each detail is a conservative client choice. Service limits are unknown.
+For 1,510 successful detail requests the initial sync costs 1,513 + V calls. A catalog refresh with five new descriptions and no periodic check costs eight calls. A clean install adds two calls for sign-in and current profile selection, or four when switching. Once complete, a repeat with no changes costs one call within the hour or two after expiry. The one-second pause before each detail is a conservative client choice. Service limits are unknown.
+
+A failed final check stops publication. A timeout leaves the saved downloads pending verification at the next manual sync. A confirmed mismatch discards the downloads since the last matching check. The checks cannot detect a change from A to B and back to A entirely between two observations. Whether the service varies static metadata by viewer remains unknown.
 
 An import checks static fields and discards any stream URL. A later playback request resolves a new URL. A successful import cannot guarantee playback. HTTP 404 on an individual detail request during sync defers that film until the next manual sync. Other detail errors stop the operation. Completion markers survive a restart and an expired catalog. A rate limit prevents further requests until the recorded deadline.

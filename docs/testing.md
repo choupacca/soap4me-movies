@@ -15,27 +15,29 @@ git diff --check
 
 Tests invoke the plugin entry point with synthetic responses and a temporary SQLite database. Kodi APIs and JSON-RPC are simulated. The HTTPS handler is replaced, and socket connections and DNS are blocked in entry-point tests. Coverage includes old snapshot migration, duplicate IDs, missing movies, the one-hour boundary, stale reads, profile changes, password encoding, 401/403/429, offline status during scans, scoped library counts, playback modes, redaction and ZIP reproducibility. The 10,000-movie path test substitutes lightweight list items. No live Soap4.me traffic or actual Kodi scans take place.
 
+Regression tests cover profile changes during short and long imports, resuming after a mismatch or timeout, cancellation with mixed complete and sparse cards, preservation of IDs across catalog expiry and Russian plots across merges. They simulate shutdown during the last HTTP call and before the scan, upgrade an interrupted older database and exercise local scanner callbacks after a login change.
+
 ## Synthetic load
 
-The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization and storage, then iterates the cached rows. A warm run still checks the family profile using a fixture. The expired run simulates a fetch after one hour. All measurements below are from one development machine.
+The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization, storage and publication, then iterates the cached rows. A warm run still checks the family profile using a fixture. The expired run simulates a fetch after one hour. All measurements below are from one development machine.
 
 | Cards | JSON | SQLite | Cold prepare | Warm prepare | Expired prepare | Cold snapshot read |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 1.30 MiB | 1.34 MiB | 65 ms | 1 ms | 51 ms | 8 ms |
-| 5,000 | 6.51 MiB | 6.61 MiB | 343 ms | 2 ms | 275 ms | 37 ms |
-| 10,000 | 13.02 MiB | 13.20 MiB | 658 ms | 4 ms | 447 ms | 74 ms |
+| 1,000 | 1.30 MiB | 1.35 MiB | 81 ms | 2 ms | 53 ms | 11 ms |
+| 5,000 | 6.51 MiB | 6.64 MiB | 528 ms | 4 ms | 352 ms | 50 ms |
+| 10,000 | 13.02 MiB | 13.23 MiB | 820 ms | 3 ms | 592 ms | 98 ms |
 
 These synthetic rows already include full cards. Each size used 2, 1 and 2 simulated requests respectively, with zero description calls. The benchmark excludes network time, artwork, Kodi list construction, JSON-RPC, actual media database writes and playback. It cannot predict total sync time on Google TV.
 
 ## Offline replay of supplied responses
 
-A separate offline check used the ten matching detail responses with their catalog rows through the add-on entry point. All ten produced Russian plots, genres, secondary IDs and HTTPS posters. Eight had cast. A second simulation used all 1,510 catalog rows with those ten details and 1,500 synthetic responses. With simulated one-second waits and zero network latency, sync used 1,514 requests including two additional profile checks. It selected 173 franchise posters. Repeats required one call with a fresh catalog and two after expiry. Raw responses are excluded from the repository. These measurements do not establish device performance or server quotas.
+A separate offline check used the ten matching detail responses with their catalog rows through the add-on entry point. All ten produced Russian plots, genres, secondary IDs and HTTPS posters. Eight had cast. A second simulation used all 1,510 catalog rows with those ten details and 1,500 synthetic responses. With simulated one-second waits and zero network latency, sync used 1,515 requests including two periodic profile checks and a final check. It selected 173 franchise posters. Repeats required one call with a fresh catalog and two after expiry. Raw responses are excluded from the repository. These measurements do not establish device performance or server quotas.
 
 ## Reported on Google TV
 
 ### Full metadata build on Kodi 22
 
-The tester used the ZIP built from `27efe08`. These are manual observations from one installation. The subsequent packaging safeguard and session-expiry message have offline coverage only.
+The tester used the ZIP built from `27efe08`. These are manual observations from one installation. The subsequent packaging safeguard, session-expiry message and review fixes have offline coverage only.
 
 | Check | Observation |
 | --- | --- |

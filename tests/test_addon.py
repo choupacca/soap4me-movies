@@ -79,6 +79,7 @@ class PluginTests(unittest.TestCase):
         kodi.log = Mock()
         kodi.getCondVisibility = Mock(return_value=False)
         kodi.Monitor = Mock()
+        kodi.Monitor.return_value.abortRequested.return_value = False
         kodi.executeJSONRPC = self.rpc
         self.requests = []
         self.queue = []
@@ -727,9 +728,9 @@ class PluginTests(unittest.TestCase):
         self.details[0].update(description_ru="Сюжет &#039;1&#039;", actors=[{"name": "An Actor"}],
                                directors=[{"name": "A Director"}], writers=[{"name": "A Writer"}],
                                genres=[{"name": "Drama"}], imdb_id="tt0001234", kinopoisk_id="003")
-        self.run_url(ROOT + "sync/", FAMILY, self.rows + [self.rows[0]], *self.details)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows + [self.rows[0]], *self.details, FAMILY)
         self.assertEqual(self.calls[-1][0], "VideoLibrary.SetSourceContent")
-        self.assertEqual([r.full_url.split("/")[-2] for r in self.requests[4:]], ["1", "2", "3"])
+        self.assertEqual([r.full_url.split("/")[-2] for r in self.requests[4:]], ["1", "2", "3", "family"])
         self.assertEqual(self.progress.update.call_count, 3)
         self.progress.close.assert_called_once()
         movies = self.movies()
@@ -752,13 +753,13 @@ class PluginTests(unittest.TestCase):
         card.tag.setUniqueID.assert_any_call("003", "kinopoisk", False)
         card.tag.setUniqueID.assert_called_with("1", "soap4me", True)
         self.run_url(ROOT + "sync/", FAMILY)
-        self.assertEqual(len(self.requests), 8)
+        self.assertEqual(len(self.requests), 9)
         self.assertEqual(self.calls[-1][0], "VideoLibrary.SetSourceContent")
         self.clock += 3600
         self.run_url(ROOT + "sync/", FAMILY, self.rows[1:] + [{"id": 4, "title": "New"}],
-                     {"id": 4, "actors": [], "description": None})
-        self.assertEqual(len(self.requests), 11)
-        self.assertTrue(self.requests[-1].full_url.endswith("/description/4/"))
+                     {"id": 4, "actors": [], "description": None}, FAMILY)
+        self.assertEqual(len(self.requests), 13)
+        self.assertTrue(self.requests[-2].full_url.endswith("/description/4/"))
         self.assertEqual(set(self.movies()), {"1", "2", "3", "4"})
         self.assertEqual(self.movies()["2"]["poster"], "https://images.invalid/2.jpg")
         self.assertNotIn("VideoLibrary.SetMovieDetails", dict(self.calls))
@@ -777,15 +778,15 @@ class PluginTests(unittest.TestCase):
         self.assertFalse(self.movies())
         with storage(self.directory) as db:
             self.assertEqual(db.pending(), ["2", "3"])
-            self.assertNotIn("signed", str(db.db.execute("SELECT data FROM incoming").fetchall()))
+            self.assertNotIn("signed", str(db.db.execute("SELECT data,download FROM incoming").fetchall()))
         self.run_url(self.path)
         main.xbmcplugin.addDirectoryItem.assert_not_called()
         self.progress.iscanceled.side_effect = None
         self.clock += 3600
-        self.run_url(ROOT + "sync/", FAMILY, [self.rows[2], self.rows[0]], self.details[2])
+        self.run_url(ROOT + "sync/", FAMILY, [self.rows[2], self.rows[0]], self.details[2], FAMILY)
         self.assertEqual(set(self.movies()), {"1", "3"})
-        self.assertEqual(len(self.requests), 8)
-        self.assertTrue(self.requests[-1].full_url.endswith("/description/3/"))
+        self.assertEqual(len(self.requests), 9)
+        self.assertTrue(self.requests[-2].full_url.endswith("/description/3/"))
 
     def test_detail_errors_and_rate_limit_keep_last_checkpoint(self):
         self.import_setup()
@@ -805,19 +806,19 @@ class PluginTests(unittest.TestCase):
             self.assertTrue(self.requests[-1].full_url.endswith("/description/2/"))
             self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
         self.assertFalse(self.state("session"))
-        self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:])
+        self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:], FAMILY)
         self.assertEqual(len(self.movies()), 3)
         self.assertEqual(self.calls[-1][0], "VideoLibrary.SetSourceContent")
 
     def test_import_404_keeps_only_missing_film_pending(self):
         self.import_setup()
         self.run_url(ROOT + "sync/", FAMILY, self.rows, self.details[0],
-                     (404, {}, {}), self.details[2])
+                     (404, {}, {}), self.details[2], FAMILY)
         self.error(30068)
         self.assertEqual(set(self.movies()), {"1", "3"})
-        self.run_url(ROOT + "sync/", FAMILY, self.details[1])
+        self.run_url(ROOT + "sync/", FAMILY, self.details[1], FAMILY)
         self.assertEqual(len(self.movies()), 3)
-        self.assertTrue(self.requests[-1].full_url.endswith("/description/2/"))
+        self.assertTrue(self.requests[-2].full_url.endswith("/description/2/"))
 
     def test_expired_session_mid_import_stops_until_next_manual_sync(self):
         self.import_setup()
@@ -831,7 +832,7 @@ class PluginTests(unittest.TestCase):
         self.error(30069)
         self.assertEqual(len(self.requests), 5)
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
-        self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:])
+        self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:], FAMILY)
         self.assertEqual(len(self.movies()), 3)
         self.assertEqual(self.requests[5].full_url, api.BASE + "/auth/")
 
@@ -886,7 +887,7 @@ class PluginTests(unittest.TestCase):
 
     def test_previously_scanned_movies_remain_available_during_interruption(self):
         self.import_setup()
-        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], self.details[0])
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], self.details[0], FAMILY)
         self.clock += 3600
         self.calls.clear()
         self.run_url(ROOT + "sync/", FAMILY, self.rows, self.details[1], TimeoutError())
@@ -897,14 +898,14 @@ class PluginTests(unittest.TestCase):
         self.run_url(ROOT + "sync/", TimeoutError())
         self.error(30014)
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
-        self.run_url(ROOT + "sync/", FAMILY, self.details[2])
+        self.run_url(ROOT + "sync/", FAMILY, self.details[2], FAMILY)
         self.assertEqual(len(self.movies()), 3)
 
     def test_set_poster_uses_first_release_and_skips_existing_or_mixed_sets(self):
         self.import_setup()
         self.rows[1]["year"] = "1999"
         self.rows[2]["year"] = "1999"
-        self.run_url(ROOT + "sync/", FAMILY, self.rows[::-1], *self.details[::-1])
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[::-1], *self.details[::-1], FAMILY)
         self.run_url(self.path)
         for args in main.xbmcplugin.addDirectoryItem.call_args_list:
             art = args.args[2].setArt.call_args.args[0]
@@ -919,4 +920,185 @@ class PluginTests(unittest.TestCase):
         self.run_url(self.path)
         item = main.xbmcplugin.addDirectoryItem.call_args.args[2]
         self.assertNotIn("set.poster", item.setArt.call_args.args[0])
+        self.assertEqual(len(self.requests), 8)
+
+    def test_short_import_rejects_profile_mismatch_and_refetches_on_resume(self):
+        self.import_setup()
+        wrong = dict(self.details[0], description_ru="Other viewer", imdb_id="tt0999999")
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], wrong, SELECTED)
+        self.error(30017)
+        self.assertFalse(self.state("verified"))
+        self.assertFalse(self.movies())
+        self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
+        with storage(self.directory) as db:
+            self.assertEqual(db.pending(), ["1"])
+            self.assertNotIn("Other viewer", str(db.db.execute("SELECT * FROM incoming").fetchall()))
+        self.run_url(ROOT + "sync/", FAMILY, self.details[0], FAMILY)
+        card = self.movies()["1"]
+        self.assertEqual(card["title"], "Film 1")
+        self.assertEqual(card["plot"], "English 1")
+        self.assertNotIn("imdb_id", card)
+        self.assertTrue(self.requests[-2].full_url.endswith("/description/1/"))
+
+    def test_mismatch_discards_only_downloads_since_last_matching_check(self):
+        self.import_setup()
+        def step(seconds):
+            self.clock += 301
+            return False
+        with patch("time.monotonic", side_effect=lambda: self.clock):
+            kodi.Monitor.return_value.waitForAbort.side_effect = step
+            wrong = dict(self.details[1], description_ru="Other viewer")
+            self.run_url(ROOT + "sync/", FAMILY, self.rows + [dict(self.rows[2], id=4)],
+                         self.details[0], FAMILY, wrong, self.details[2], SELECTED)
+        self.error(30017)
+        self.assertFalse(self.movies())
+        with storage(self.directory) as db:
+            self.assertEqual(db.pending(), ["2", "3", "4"])
+        self.run_url(ROOT + "sync/", FAMILY, *self.details[1:], dict(self.details[2], id=4), FAMILY)
+        self.assertEqual([r.full_url.split("/")[-2] for r in self.requests[-5:]],
+                         ["family", "2", "3", "4", "family"])
+        self.assertEqual(self.movies()["2"]["plot"], "English 2")
+
+    def test_unavailable_final_check_defers_publication_without_losing_progress(self):
+        self.import_setup()
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], self.details[0], TimeoutError())
+        self.error(30014)
+        self.assertFalse(self.movies())
+        self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
+        self.run_url(ROOT + "sync/", TimeoutError())
+        self.assertFalse(self.movies())
+        self.run_url(ROOT + "sync/", FAMILY)
+        self.assertEqual(self.movies()["1"]["plot"], "English 1")
+        self.assertEqual(sum("/description/" in r.full_url for r in self.requests), 1)
+
+    def test_cancelled_mixed_catalog_keeps_the_published_listing_unchanged(self):
+        self.import_setup()
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)])
+        self.clock += 3600
+        self.calls.clear()
+        self.progress.iscanceled.return_value = True
+        self.run_url(ROOT + "sync/", FAMILY,
+                     [dict(film(1), title="Updated"), film(2), self.rows[2]])
+        self.error(30066)
+        self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
+        self.run_url(self.path)
+        main.xbmcplugin.addDirectoryItem.assert_called_once()
+        self.assertEqual(main.xbmcplugin.addDirectoryItem.call_args.args[2].label, "Movie 1")
+        self.run_url(self.path + "?id=2&kodi_action=check_exists")
+        self.assertFalse(main.xbmcplugin.setResolvedUrl.call_args.args[1])
+        self.progress.iscanceled.return_value = False
+        self.run_url(ROOT + "sync/", FAMILY, self.details[2], FAMILY)
+        self.assertEqual(set(self.movies()), {"1", "2", "3"})
+        self.assertEqual(self.movies()["1"]["title"], "Updated")
+
+    def test_complete_row_after_expiry_keeps_richer_staged_details(self):
+        self.import_setup()
+        self.progress.iscanceled.side_effect = [False, False, True]
+        detail = dict(self.details[0], imdb_id="tt0000123", kinopoisk_id="003")
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], detail)
+        self.error(30066)
+        self.clock += 3600
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)])
+        card = self.movies()["1"]
+        self.assertEqual(card["imdb_id"], "tt0000123")
+        self.assertEqual(card["kinopoisk_id"], "003")
+        self.assertEqual(card["title"], "Movie 1")
+        self.assertEqual(card["description"], "English 1")
         self.assertEqual(len(self.requests), 7)
+
+    def test_plot_priority_across_import_refresh_and_playback(self):
+        self.import_setup()
+        self.rows[0]["description_ru"] = "Русский"
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:2], *self.details[:2], FAMILY)
+        self.assertEqual(self.movies()["1"]["plot"], "Русский")
+        self.clock += 3600
+        self.run_url(ROOT + "sync/", FAMILY, [dict(self.rows[0], description_ru=None,
+                                                    description="New English"), self.rows[1]])
+        card = self.movies()["1"]
+        self.assertEqual((card["description"], card["description_ru"]), ("New English", "Русский"))
+        self.assertEqual(card["plot"], "Русский")
+        kodi.Monitor.return_value.waitForAbort.return_value = True
+        self.run_url(self.path + "?id=2", FAMILY, dict(self.details[1], description_ru="Перевод"))
+        played = main.xbmcplugin.setResolvedUrl.call_args.args[2]
+        played.tag.setPlot.assert_called_once_with("Перевод")
+        self.assertEqual(self.movies()["2"]["plot"], "Перевод")
+        self.run_url(self.path + "?id=2&kodi_action=refresh_info")
+        main.xbmcplugin.addDirectoryItem.call_args.args[2].tag.setPlot.assert_called_with("Перевод")
+
+    def test_shutdown_during_last_request_prevents_publication_and_scan(self):
+        self.import_setup()
+        monitor = kodi.Monitor.return_value
+        def abort_in_request(handler, req):
+            if "/description/" in req.full_url:
+                monitor.abortRequested.return_value = True
+            return self.http(req)
+        with patch.object(HTTPSHandler, "https_open", abort_in_request):
+            self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], self.details[0])
+        self.assertFalse(self.movies())
+        self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
+        monitor.abortRequested.return_value = False
+        self.run_url(ROOT + "sync/", FAMILY)
+        self.assertEqual(self.movies()["1"]["plot"], "English 1")
+
+    def test_shutdown_after_publication_stops_scan_request(self):
+        self.import_setup()
+        kodi.Monitor.return_value.abortRequested.side_effect = [False, True]
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)])
+        self.assertEqual(set(self.movies()), {"1"})
+        self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
+
+    def test_login_change_keeps_local_scanner_callbacks_but_blocks_playback(self):
+        self.sync([film(1)])
+        self.credentials["login"] = "different"
+        self.run_url(self.path)
+        self.run_url(self.url + "&kodi_action=refresh_info")
+        self.assertEqual(main.xbmcplugin.addDirectoryItem.call_count, 2)
+        self.run_url(self.url + "&kodi_action=check_exists")
+        self.assertTrue(main.xbmcplugin.setResolvedUrl.call_args.args[1])
+        self.run_url(self.url)
+        self.error(30017)
+        self.run_url(ROOT + "status/")
+        self.error(30017)
+        self.assertEqual(len(self.requests), 4)
+
+    def test_upgrade_preserves_published_and_interrupted_legacy_cards(self):
+        self.import_setup()
+        old = {"title": "Original", "description": "Original text", "plot": "Старый перевод"}
+        with storage(self.directory, write=True) as db:
+            # Recreate an interrupted import with the schema from the pre-review ZIP.
+            db.db.execute("DROP TABLE incoming")
+            db.db.execute("CREATE TABLE incoming(mid TEXT PRIMARY KEY, data TEXT NOT NULL, "
+                          "ready INTEGER NOT NULL DEFAULT 0)")
+            db.db.execute("INSERT INTO movies VALUES ('1',?)", (json.dumps(old),))
+            db.db.execute("INSERT INTO incoming VALUES ('2',?,1)",
+                          (json.dumps(dict(old, imdb_id="tt0000123")),))
+        rows = [dict(m, description="New English") for m in self.rows[:2]]
+        self.run_url(ROOT + "sync/", FAMILY, rows)
+        self.assertEqual(len(self.requests), 4)
+        self.assertEqual(self.movies()["2"]["imdb_id"], "tt0000123")
+        for card in self.movies().values():
+            self.assertEqual(card["plot"], "Старый перевод")
+            self.assertEqual(card["description"], "New English")
+
+    def test_abort_during_final_profile_check_skips_scan_and_reuses_download(self):
+        self.import_setup()
+        monitor = kodi.Monitor.return_value
+        monitor.abortRequested.side_effect = [False, True]
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], self.details[0], FAMILY)
+        self.assertFalse(self.movies())
+        self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
+        monitor.abortRequested.side_effect = None
+        self.run_url(ROOT + "sync/", FAMILY)
+        self.assertEqual(len(self.movies()), 1)
+        self.assertEqual(len(self.requests), 7)
+
+    def test_profile_change_seen_in_picker_discards_unconfirmed_download(self):
+        self.import_setup()
+        self.progress.iscanceled.side_effect = [False, False, True]
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], self.details[0])
+        self.error(30066)
+        self.dialog.select.return_value = -1
+        self.run_url(ROOT + "profile/", SELECTED)
+        self.assertFalse(self.state("verified"))
+        with storage(self.directory) as db:
+            self.assertEqual(db.pending(), ["1"])

@@ -13,7 +13,7 @@ Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular 
 3. In Kodi choose **Add-ons → Install from zip file**. Select the built ZIP. If Kodi requires unknown sources, restore the previous setting after installation.
 4. For HLS playback install and enable **InputStream Adaptive 22** from the Kodi repository. The add-on uses the native player when ISA is unavailable.
 
-Use a separate Kodi profile with its own media information and add-on settings to keep a previous library intact. Uninstalling alone may leave add-on data or library entries. Deleting the add-on database breaks the link to those existing entries and discards saved progress. The add-on never clears a library.
+To update the full metadata build, install the ZIP over the existing add-on and keep its data. The next sync upgrades the local database automatically. Uninstalling alone may leave add-on data or library entries. Deleting the add-on database breaks the link to those existing entries and discards saved progress. The add-on never clears a library.
 
 ## Use
 
@@ -24,7 +24,11 @@ Use a separate Kodi profile with its own media information and add-on settings t
 
 Manual sync reuses the catalog for an hour. It requests details only for new movies and unfinished downloads. You can rebuild an empty library from the same add-on cache without re-downloading completed descriptions. Playback requests a fresh stream. The add-on never stores stream links or server resume points.
 
-**One viewer per library.** Use a separate Kodi profile with separate media information and add-on settings for another viewer. If unrelated movies already exist, turn off **Group the different versions of videos** in Kodi's library settings until the import finishes. This prevents accidental merging with other copies. The add-on never changes this setting.
+After downloading descriptions, sync checks the family profile once more before showing the new cards to Kodi. If the check times out, run sync again to verify and reuse the saved work. If the profile changed, restore it and run sync again. Only descriptions from the last unconfirmed interval need downloading again.
+
+**One viewer per library.** Use a separate Kodi profile with separate media information and add-on settings for another viewer. Changing the add-on login blocks playback and status for the old account. Its movies and cached cards remain visible in that Kodi profile.
+
+If unrelated movies already exist, turn off **Group the different versions of videos** in Kodi's library settings until the import finishes. This prevents accidental merging with other copies. The add-on never changes this setting.
 
 ## Limitations
 

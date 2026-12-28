@@ -6,7 +6,7 @@ from html import unescape
 from urllib.parse import urlsplit
 
 from .api import positive
-from .storage import Problem, Temporary, merge
+from .storage import Problem, Temporary, with_plot
 
 HOUR = 3600
 
@@ -76,7 +76,7 @@ def metadata(raw):
         if re.fullmatch(pattern, value):
             movie[key] = value
     movie["description"] = label(raw.get("description"))
-    movie["plot"] = label(raw.get("description_ru")) or movie["description"]
+    movie["description_ru"] = label(raw.get("description_ru"))
     movie["duration"] = duration(raw.get("runtime"))
     year = positive(raw.get("year"))
     if year and 1000 <= year <= 9999:
@@ -94,7 +94,7 @@ def metadata(raw):
             continue
         if 0 < score <= 10:
             movie[service] = [score, positive(raw.get(service + "_votes")) or 0]
-    return {k: v for k, v in movie.items() if v}
+    return with_plot({k: v for k, v in movie.items() if v})
 
 
 def detail_metadata(mid, raw):
@@ -134,6 +134,7 @@ def normalize(rows):
 
 def verify_profile(client, store, profile):
     profiles, selected = client.family()
+    store.check_downloads(selected == profile["fid"])
     if selected != profile["fid"]:
         store.put("verified", False)
         raise Problem(30017)
@@ -145,7 +146,7 @@ def verify_profile(client, store, profile):
 
 
 def prepare(client, store, profile):
-    """Refresh the list, retaining known IDs and staging new sparse cards."""
+    """Prepare a new snapshot without changing the published cards."""
     cached = store.get("catalog", {})
     rows = cached.get("rows")  # Full list cached by the ten-movie build.
     updated = cached.get("at", 0)
@@ -168,12 +169,6 @@ def prepare(client, store, profile):
         store.put("sample", {})
         store.restart_batch()
         for mid, card in rows.items():
-            previous = store.movie(mid)
-            if previous is None and not card.get("complete"):
-                store.stage(mid, card)
-                continue
-            merged = merge(previous or {}, card)
-            if merged != previous:
-                store.save_movie(mid, merged)
+            store.stage(mid, with_plot(card))
         store.put("catalog", {"at": updated, "count": len(rows)})
     return warning

@@ -26,6 +26,10 @@ def log(event):
 
 def choose(client, store, strings):
     profiles, current = client.family()
+    previous = store.get("profile")
+    if previous and previous["account"] == client.account and previous["fid"] != current:
+        store.check_downloads(False)
+        store.put("verified", False)
     choices = {0: strings(30008), **profiles}
     ids = list(choices)
     index = xbmcgui.Dialog().select(strings(30003), list(choices.values()),
@@ -33,7 +37,6 @@ def choose(client, store, strings):
     if index < 0:
         return
     fid = ids[index]
-    previous = store.get("profile")
     changed = not previous or (previous["account"], previous["fid"]) != (client.account, fid)
     if changed:
         # Never change the server profile if this library is already bound.
@@ -106,17 +109,15 @@ def play(handle, mid, movie, url, russian, addon):
         log("player=observation-unavailable")
 
 
-def download_details(client, store, profile, strings):
+def download_details(client, store, profile, strings, monitor):
     """Complete only the new IDs. A cancelled sync leaves the previous scan intact."""
     pending = store.pending()
     if not pending:
-        store.publish()
         return 0
     store.checkpoint()
     total = store.batch_size()
     skipped = 0
     checked = time.monotonic()
-    monitor = xbmc.Monitor()
     progress = xbmcgui.DialogProgress()
     progress.create(NAME, strings(30064).format(len(pending)))
     try:
@@ -139,9 +140,14 @@ def download_details(client, store, profile, strings):
                 continue
             store.finish(mid, detail_metadata(mid, detail))
             store.checkpoint()
-        if progress.iscanceled():
+        if monitor.abortRequested() or progress.iscanceled():
             raise Problem(30066)
-        store.publish()
+        if skipped < len(pending):
+            if time.time() >= client.until:
+                raise Problem(30069)
+            verify_profile(client, store, profile)
+            if progress.iscanceled():
+                raise Problem(30066)
         return skipped
     finally:
         progress.close()
@@ -217,13 +223,17 @@ def main(argv):
                 warning = prepare(client, store, profile)
                 if warning and store.batch_size():
                     raise Problem(warning)
-                skipped = download_details(client, store, profile, strings)
-                if not store.count():
-                    raise Problem(30067)
+                monitor = xbmc.Monitor()
+                skipped = download_details(client, store, profile, strings, monitor)
                 if time.monotonic() - started >= 60:
                     # Recheck the local library after a long import.
                     existing = library.existing(profile)
                     library.check_grouping(existing)
+                if monitor.abortRequested():
+                    raise Problem(30066)
+                store.publish()
+                if not store.count():
+                    raise Problem(30067)
                 if existing and store.get("russian") != russian:
                     library.update_titles(profile, store, russian)
                 store.put("russian", russian)
@@ -248,6 +258,8 @@ def main(argv):
         if mid:
             play(handle, mid, enriched, url, russian, addon)
         else:
+            if monitor.abortRequested():
+                return
             library.scan(profile)
             elapsed = int(1000 * (time.monotonic() - started))
             log(f"sync queued={total} existing={existing} api_requests={client.requests} ms={elapsed}")

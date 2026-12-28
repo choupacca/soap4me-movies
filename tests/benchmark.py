@@ -41,6 +41,7 @@ def run(directory, size):
             if phase == "expired":
                 db.put("catalog", dict(db.get("catalog"), at=time.time() - HOUR))
             prepare(fixture, db, {"fid": 0})
+            db.publish()
         ready = time.perf_counter()
         with storage(directory) as db:
             assert sum(1 for _ in db.movies()) == size
