@@ -224,3 +224,7 @@ msgstr ""
 msgctxt "#30068"
 msgid "Skipped {} unavailable movies (HTTP 404). Next manual sync will check them again."
 msgstr ""
+
+msgctxt "#30069"
+msgid "Session expired. Progress saved. Run sync again to sign in and resume."
+msgstr ""

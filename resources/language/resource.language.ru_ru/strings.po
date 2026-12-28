@@ -224,3 +224,7 @@ msgstr "Сведения о фильме недоступны (HTTP 404)."
 msgctxt "#30068"
 msgid "Skipped {} unavailable movies (HTTP 404). Next manual sync will check them again."
 msgstr "Пропущено недоступных фильмов (HTTP 404) — {}. Следующая ручная синхронизация проверит их снова."
+
+msgctxt "#30069"
+msgid "Session expired. Progress saved. Run sync again to sign in and resume."
+msgstr "Сессия истекла. Прогресс сохранён. Запустите синхронизацию снова, чтобы войти и продолжить."

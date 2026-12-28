@@ -828,12 +828,34 @@ class PluginTests(unittest.TestCase):
             return False
         kodi.Monitor.return_value.waitForAbort.side_effect = tick
         self.run_url(ROOT + "sync/", FAMILY, self.rows, self.details[0])
-        self.error(30030)
+        self.error(30069)
         self.assertEqual(len(self.requests), 5)
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
         self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:])
         self.assertEqual(len(self.movies()), 3)
         self.assertEqual(self.requests[5].full_url, api.BASE + "/auth/")
+
+    def test_import_expiry_message_formats_in_both_languages(self):
+        import re
+
+        self.import_setup()
+        for lang in ("en_gb", "ru_ru"):
+            with self.subTest(lang=lang):
+                folder = Path(main.__file__).parent / "resources" / "language"
+                po = (folder / ("resource.language." + lang) / "strings.po").read_text("utf-8")
+                messages = {int(key): local or english for key, english, local in
+                            re.findall(r'msgctxt "#(\d+)"\nmsgid "(.*)"\nmsgstr "(.*)"', po)}
+                self.addon.getLocalizedString.side_effect = messages.__getitem__
+                with storage(self.directory, write=True) as db:
+                    db.put("session", dict(db.get("session"), until=self.clock + 1))
+                def tick(seconds):
+                    self.clock += seconds
+                    return False
+                kodi.Monitor.return_value.waitForAbort.side_effect = tick
+                replies = [FAMILY] if self.state("catalog") else [FAMILY, self.rows]
+                self.run_url(ROOT + "sync/", *replies)
+                self.dialog.ok.assert_called_with(main.NAME, messages[30069])
+                self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
 
     def test_interruption_after_last_download_needs_only_a_profile_check(self):
         self.import_setup()

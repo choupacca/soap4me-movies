@@ -125,7 +125,7 @@ def download_details(client, store, profile, strings):
             if progress.iscanceled() or monitor.waitForAbort(1) or progress.iscanceled():
                 raise Problem(30066)
             if time.time() >= client.until:
-                raise Problem(30030)
+                raise Problem(30069)
             if time.monotonic() - checked >= 600:
                 verify_profile(client, store, profile)
                 checked = time.monotonic()
