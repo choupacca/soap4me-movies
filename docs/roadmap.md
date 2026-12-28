@@ -1,23 +1,22 @@
 # Roadmap
 
-## Verified on Google TV
+## Movies 0.1.0 — independent review
 
-Manual sync reached 1,510 of 1,510 movies in 104 seconds. Posters and set grouping worked. The [metadata study](metadata.md) explains why new library cards lacked cast and plots and why playback alone did not update them. See [device results](testing.md#reported-on-google-tv) for playback coverage.
+On Kodi 22 the Google TV library reached 1,512 of 1,512 catalog entries. The tester confirmed plots, cast, first-film set posters, incremental additions, Recently added and preservation of playback progress. See [device results](testing.md#reported-on-google-tv) and the [review brief](review.md).
 
-## Current trial — full metadata on first import
+- Check cancellation and manual resume during a future device import. Verify favorites and watched flags separately when convenient.
+- Track the isolated ISA error for ID 1488. Keep unavailable films in the library. Avoid automatic stream probes or retries.
 
-1. Start with a clean test library. Verify English titles, Russian plots, credits and first-film set artwork on Google TV using [the device checks](testing.md#metadata-acceptance).
-2. Measure the download and Kodi scan separately. Check cancellation, manual resume and cache reuse on a second sync. Monitor service limits without deliberately causing errors.
-3. Preserve existing cards. Defer in-place refresh of ratings, corrections and missing legacy data until there is a concrete need and a safe way to preserve local history, versions and artwork.
+## Next project — optional history sync
 
-## Later — watched status
+Use a separate branch and PR. Research the service contract for watched marks and resume positions before implementing writes. Decide how to handle existing history, direction of changes, conflicts between devices and explicit consent. Require fresh profile verification before writes and test with fixtures first. Limit requests and avoid replaying the entire history after a failure.
 
-Design opt-in synchronization of watched marks to avoid manual updates on the website. Start by confirming the API contract, the direction of changes, the treatment of pre-existing history and conflict behavior when two devices disagree. Require fresh profile verification before any write. Bound requests, handle failures without replaying the entire history and test with fixtures first.
+The current build keeps watch history, positions and favorites local to Kodi.
 
-This build keeps all personal history local. Resume positions, favorites and accounts with multiple viewers in the same Kodi library require separate decisions.
+## Deferred ideas
 
-## Other open questions
+- Scheduled catalog updates, metadata corrections on existing cards and handling withdrawn titles.
+- Multiple viewers on one device, cache backup and restore, and subtitle service integration.
+- Distribution through a Kodi repository with add-on updates. No release automation is part of this PR.
 
-- Check automatic ISA installation from the official repository on a clean Google TV device before making it mandatory.
-- Investigate catalog pagination or incremental updates only if supported by evidence. Keep sync manual.
-- Consider Video Versions only if the service exposes distinct stable editions. No automatic cleanup or publication is planned.
+Keep manual sync and a single adaptive stream per film. Revisit pagination, incremental server feeds or video versions only if the service exposes them.

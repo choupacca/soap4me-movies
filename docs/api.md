@@ -4,7 +4,7 @@ The client uses `https://api.soap4.me/v2`. We found no public guarantee of respo
 
 ## Device observations
 
-On Google TV the original project could load profiles, movies and posters. Some films with UHD variants failed to start. On Kodi 22 the first Movies ZIP reported an ambiguous sign-in error. An offline test reproduced a rejection of JSON `true` with a token. The next ZIP accepted that flag and supplied a Kodi User-Agent. The user confirmed login and a ten-film import with metadata. We do not know which change resolved login on the device. See [testing](testing.md) for playback results.
+On Google TV the original project could load profiles, movies and posters. Some films with UHD variants failed to start. On Kodi 22 the first Movies ZIP reported an ambiguous sign-in error. An offline test reproduced a rejection of JSON `true` with a token. The next ZIP accepted that flag and supplied a Kodi User-Agent. The user confirmed login and a ten-film import with metadata. We do not know which change resolved login on the device. The later full metadata build reached 1,512 catalog and library entries. See the [device report](testing.md#reported-on-google-tv) for incremental sync, playback and the unresolved ISA error.
 
 ## Requests implemented
 
@@ -45,4 +45,4 @@ With a valid session, N counts new or pending detail requests. V counts extra pr
 
 For 1,510 new films the sync costs 1,512 + V calls. A clean install adds two calls for sign-in and current profile selection, or four when switching. Once complete, a repeat with no changes costs one call within the hour or two after expiry. Each new detail adds one call. The one-second pause before each detail is a conservative client choice. Service limits are unknown.
 
-HTTP 404 on an individual movie defers it until the next manual sync. Other detail errors stop the operation. Completion markers survive a restart and an expired catalog. A rate limit prevents further requests until the recorded deadline.
+An import checks static fields and discards any stream URL. A later playback request resolves a new URL. A successful import cannot guarantee playback. HTTP 404 on an individual detail request during sync defers that film until the next manual sync. Other detail errors stop the operation. Completion markers survive a restart and an expired catalog. A rate limit prevents further requests until the recorded deadline.

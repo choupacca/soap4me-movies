@@ -66,7 +66,7 @@ Kodi 22 Estuary's [Poster](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c2
 
 The 597 franchise members span 173 names, of which 169 have multiple films. For a new set take the first usable poster by release year, with unknown years last and numeric movie ID breaking ties. Pass the same URL on every member as `set.poster` so scan order does not matter. Skip this artwork in mixed libraries, for known sets or if set ownership cannot be checked. No separate set edits or extra Soap4.me requests are needed.
 
-Kodi's [plugin loader](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/tags/VideoTagLoaderPlugin.cpp#L19-L31) reads item art. The [scanner](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/VideoInfoScanner.cpp#L2342-L2361) can filter remote set art when explicitly configured. Kodi [stores set-prefixed art on the collection](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/VideoDatabase.cpp#L2540-L2555). Actual set rendering needs a device test.
+Kodi's [plugin loader](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/tags/VideoTagLoaderPlugin.cpp#L19-L31) reads item art. The [scanner](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/VideoInfoScanner.cpp#L2342-L2361) can filter remote set art when explicitly configured. Kodi [stores set-prefixed art on the collection](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/VideoDatabase.cpp#L2540-L2555). The [Google TV test](testing.md#reported-on-google-tv) confirmed that new sets showed the first film’s poster.
 
 ## Manual import sequence
 
@@ -77,6 +77,6 @@ Kodi's [plugin loader](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a51
 
 ### Existing library cards
 
-The agreed trial starts with an empty library and fresh add-on data. Repeated sync leaves imported cards in place apart from the existing explicit title-language change. Rebuilding an empty library with this build's completed cache reuses the saved descriptions.
+The full metadata test used a fresh import. Repeated sync leaves imported cards in place apart from the existing explicit title-language change. Rebuilding an empty library with this build's completed cache reuses the saved descriptions.
 
 Updating legacy cards in place is deferred. Kodi's [SetMovieDetails](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/interfaces/json-rpc/schema/methods.json#L4357-L4575) accepts plot but lacks a cast parameter. The [refresh job](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/jobs/VideoLibraryRefreshingJob.cpp#L679-L748) can delete and recreate records. The add-on does not invoke that job or edit Kodi's database.

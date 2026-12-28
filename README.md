@@ -4,7 +4,7 @@ Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular 
 
 **0.1.0** · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
 
-**Full metadata trial.** Start with an empty test library and fresh add-on data. A manual sync prepares new films with Soap4.me plots, cast and artwork before Kodi scans them. It keeps existing Kodi cards and missing films. It does not repair sparse cards from the catalog-only trial. See [measurements and limitations](docs/testing.md).
+**Tested on Google TV with Kodi 22.** The library reached 1,512 of 1,512 catalog entries. The add-on database used 7.32 MiB, excluding Kodi's own databases and artwork. A later manual sync added new movies to **Recently added** and preserved playback progress. See [device results and limitations](docs/testing.md#reported-on-google-tv).
 
 ## Install or update
 
@@ -26,14 +26,21 @@ Manual sync reuses the catalog for an hour. It requests details only for new mov
 
 **One viewer per library.** Use a separate Kodi profile with separate media information and add-on settings for another viewer. If unrelated movies already exist, turn off **Group the different versions of videos** in Kodi's library settings until the import finishes. This prevents accidental merging with other copies. The add-on never changes this setting.
 
+## Limitations
+
+- Sync runs on demand. A new title may take up to an hour to appear in the cached catalog. Run sync again after the cache expires.
+- The add-on retains films that disappear from the catalog. A card can remain visible even if the stream is unavailable. The status counts can diverge.
+- Existing cards from the catalog-only trial keep their original metadata. For a fresh import use an empty test library with its own add-on data. Avoid deleting a working library.
+- Watched status, resume points and favorites stay in Kodi. There is no history sync with Soap4.me.
+
 ## Playback
 
 - **Adaptive** is the default for `.m3u8` links. Choose Auto, 720p, 1080p or 2160p under **Maximum resolution**. ISA may select a lower quality and adapt while playing.
 - **Ask quality** lets ISA offer a choice of playable variants before playback.
 - **Kodi native** uses the built-in player without requesting ISA.
 
-The old ISA toggle is replaced by these modes. Check the mode after upgrading. No global setting changes, background updates or uploads of watched status, positions or favorites occur.
+Playback settings apply per movie launch. The add-on leaves global player settings unchanged. For startup failures see [safe diagnostics](docs/testing.md#safe-diagnostics).
 
 ## Documentation
 
-[Movie metadata and artwork](docs/metadata.md) · [API and request counts](docs/api.md) · [Architecture](docs/architecture.md) · [Test plan and measurements](docs/testing.md) · [Roadmap](docs/roadmap.md) · [Contributor guidance](AGENTS.md)
+[Movie metadata and artwork](docs/metadata.md) · [API and request counts](docs/api.md) · [Architecture](docs/architecture.md) · [Test plan and measurements](docs/testing.md) · [Roadmap](docs/roadmap.md) · [Contributor guidance](AGENTS.md) · [Independent review brief](docs/review.md)

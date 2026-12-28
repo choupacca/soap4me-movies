@@ -33,6 +33,26 @@ A separate offline check used the ten matching detail responses with their catal
 
 ## Reported on Google TV
 
+### Full metadata build on Kodi 22
+
+The tester used the ZIP built from `27efe08`. These are manual observations from one installation. The subsequent packaging safeguard and session-expiry message have offline coverage only.
+
+| Check | Observation |
+| --- | --- |
+| Library counts | Add-on status showed 1,512 catalog films and 1,512 imported into Kodi after incremental sync. Matching counts do not verify every stream. |
+| Storage | 7.32 MiB for the add-on SQLite file. Kodi's video database and image cache are separate. |
+| Initial preparation | The tester observed roughly one film per second. No exact duration was recorded. The configured pauses alone take about 25 minutes for 1,510 new films. |
+| Kodi scan | Approximately ten additional minutes by the tester's estimate. |
+| Metadata and artwork | Plots, cast and movie artwork appeared in the library. New sets displayed the first film's poster. |
+| Repeat sync | The next day's manual sync added only new films. They appeared in **Recently added**. Playback progress survived another sync. |
+| Playback | UHD playback generally worked with InputStream Adaptive (ISA). One newly visible item, service ID 1488, produced an ISA playback error. |
+
+ID 1488 was absent from the earlier 1,510-film snapshot. The tester could not find it on the website. The cause of the playback error remains unknown. The import does not probe stream availability. There is no evidence here to identify a specific codec, publication state or server fault.
+
+**Still open on device.** Cancellation and manual resume passed offline tests only. The report confirmed playback progress. Preservation of favorites and watched flags was not separately reported. The checks below are a repeatable test plan, including cases beyond this run.
+
+### Earlier builds
+
 The ten-movie build installed on Kodi 22. The first attempt failed during sign-in. After the login fix the user confirmed family selection, native import, artwork, cast and detailed cards. Eight of ten movies started via the native player, including three of five with UHD. The two failures had UHD options. A 5120 kbps global limit did not help. On one tested title program 1 was SD HEVC, 2/3 were 720p AVC/HEVC, 4/5 were 1080p AVC/HEVC and 6/7 were UHD AVC/HEVC. Program 0 did not start. Do not infer universal numbering from this observation.
 
 With ISA installed and enabled, Ask quality offered a stream picker. One previously failing movie started promptly at HEVC 720p and at the top quality. Adaptive began at 720p and moved to UHD. The native Select Program menu disappeared. Full ten-film ISA coverage and the original cause of the failures remain unverified.
