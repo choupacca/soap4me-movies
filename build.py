@@ -11,9 +11,14 @@ def build(destination):
     manifest = ET.parse(ROOT / "addon.xml").getroot()
     addon = manifest.attrib["id"]
     filename = f"{addon}-{manifest.attrib['version']}.zip"
-    files = ["addon.xml", "main.py", "LICENSE", "resources/settings.xml"]
-    for pattern in ("movies/*.py", "resources/language/resource.language.*/strings.po"):
-        files.extend(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
+    # Local research scripts may live beside the runtime modules.
+    files = [
+        "addon.xml", "main.py", "LICENSE", "resources/settings.xml",
+        "movies/__init__.py", "movies/api.py", "movies/catalog.py",
+        "movies/library.py", "movies/storage.py",
+    ]
+    files.extend(p.relative_to(ROOT).as_posix()
+                 for p in ROOT.glob("resources/language/resource.language.*/strings.po"))
     destination.mkdir(parents=True, exist_ok=True)
     with ZipFile(destination / filename, "w") as archive:
         for path in sorted(files):

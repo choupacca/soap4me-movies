@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local API research outputs and add-on state
+/movies.json
+/description-*.json
+/soap4me-*.json
+/.soap4me-retry
+movies.db*
