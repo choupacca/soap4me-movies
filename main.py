@@ -12,7 +12,7 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
-from movies import library
+from movies import library, nodes, viewer
 from movies.api import Client, account_id
 from movies.catalog import detail_metadata, metadata, prepare, verify_profile, web_url
 from movies.storage import Problem, storage
@@ -153,6 +153,17 @@ def download_details(client, store, profile, strings, monitor):
         progress.close()
 
 
+def update_nodes(enabled, strings):
+    try:
+        nodes.update(enabled)
+        return True
+    except Exception:
+        # A custom or read-only profile must not prevent a movie scan.
+        log("categories=unchanged-or-incomplete")
+        xbmcgui.Dialog().ok(NAME, strings(30073))
+        return False
+
+
 def main(argv):
     addon = xbmcaddon.Addon()
     strings = addon.getLocalizedString
@@ -174,6 +185,12 @@ def main(argv):
             return
         if path == library.ROOT + "settings/" and not params:
             addon.openSettings()
+            return
+
+        if path == library.ROOT + "remove-nodes/" and not params:
+            addon.setSettingBool("categories", False)
+            if update_nodes(False, strings):
+                xbmcgui.Dialog().notification(NAME, strings(30074))
             return
 
         directory = Path(xbmcvfs.translatePath(addon.getAddonInfo("profile")))
@@ -220,7 +237,8 @@ def main(argv):
                 started = time.monotonic()
                 existing = library.existing(profile)
                 library.check_grouping(existing)
-                warning = prepare(client, store, profile)
+                marks = {}
+                warning = prepare(client, store, profile, marks)
                 if warning and store.batch_size():
                     raise Problem(warning)
                 monitor = xbmc.Monitor()
@@ -231,6 +249,8 @@ def main(argv):
                     library.check_grouping(existing)
                 if monitor.abortRequested():
                     raise Problem(30066)
+                if account_id(addon.getSettingString("login").strip()) != profile["account"]:
+                    raise Problem(30017)
                 store.publish()
                 if not store.count():
                     raise Problem(30067)
@@ -238,6 +258,17 @@ def main(argv):
                     library.update_titles(profile, store, russian)
                 store.put("russian", russian)
                 total = store.count()
+                generation = uuid.uuid4().hex
+                store.put("sync_id", generation)
+                import_watched = addon.getSettingBool("watched")
+                marks = {mid: (liked, watched if import_watched else None)
+                         for mid, (liked, watched) in marks.items()
+                         if liked is not None or (import_watched and watched is not None)}
+                if marks and existing:
+                    marks = viewer.apply(store, profile, marks, monitor, strings)
+                # Kodi creates IDs asynchronously. Wait only for new positive marks.
+                pending = {mid: pair for mid, pair in marks.items()
+                           if any(pair) and store.movie(mid)}
             elif path == library.source(profile) and params == {"id": [mid]}:
                 movie = store.movie(mid)
                 if not movie or not store.get("verified"):
@@ -260,6 +291,11 @@ def main(argv):
         else:
             if monitor.abortRequested():
                 return
+            if addon.getSettingBool("categories"):
+                update_nodes(True, strings)
+            observer = viewer.ScanMonitor() if pending else None
+            if monitor.abortRequested():
+                return
             library.scan(profile)
             elapsed = int(1000 * (time.monotonic() - started))
             log(f"sync queued={total} existing={existing} api_requests={client.requests} ms={elapsed}")
@@ -268,6 +304,17 @@ def main(argv):
             if warning:
                 xbmcgui.Dialog().ok(NAME, strings(warning) + " " + strings(30025))
             xbmcgui.Dialog().notification(NAME, strings(30024).format(total))
+            if observer and not observer.wait():
+                if not observer.abortRequested():
+                    xbmcgui.Dialog().notification(NAME, strings(30076))
+                return
+            if observer:
+                # No network requests or writer lock while Kodi scans.
+                with storage(directory, write=True) as store:
+                    if (store.get("sync_id") == generation and store.get("profile") == profile
+                            and store.get("verified") and not observer.abortRequested()
+                            and account_id(addon.getSettingString("login").strip()) == profile["account"]):
+                        viewer.apply(store, profile, pending, observer, strings)
     except Exception as exc:
         code = exc.args[0] if isinstance(exc, Problem) else 30026
         log(f"failed code={code}")

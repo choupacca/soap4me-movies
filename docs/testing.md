@@ -13,7 +13,7 @@ python3 -m tests.benchmark 10000
 git diff --check
 ```
 
-Tests invoke the plugin entry point with synthetic responses and a temporary SQLite database. Kodi APIs and JSON-RPC are simulated. The HTTPS handler is replaced, and socket connections and DNS are blocked in entry-point tests. Coverage includes old snapshot migration, duplicate IDs, missing movies, the one-hour boundary, stale reads, profile changes, password encoding, 401/403/429, offline status during scans, scoped library counts, playback modes, redaction and ZIP reproducibility. The 10,000-movie path test substitutes lightweight list items. No live Soap4.me traffic or actual Kodi scans take place.
+Tests invoke the plugin entry point with synthetic responses and a temporary SQLite database. Kodi APIs and JSON-RPC are simulated. The HTTPS handler is replaced, and socket connections and DNS are blocked in entry-point tests. Coverage includes old snapshot migration, duplicate IDs, missing movies, immediate repeat sync, stale reads, profile changes, password encoding, 401/403/429, offline status during scans, scoped library counts, playback modes, redaction and ZIP reproducibility. The 10,000-movie path test substitutes lightweight list items. No live Soap4.me traffic or actual Kodi scans take place.
 
 Regression tests cover profile changes during short and long imports, resuming after a mismatch or timeout, cancellation with mixed complete and sparse cards, preservation of IDs across catalog expiry and Russian plots across merges. They simulate shutdown during the last HTTP call and before the scan, upgrade an interrupted older database and exercise local scanner callbacks after a login change.
 
@@ -21,19 +21,27 @@ An offline migration check used temporary databases produced by both earlier bui
 
 ## Synthetic load
 
-The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization, storage and publication, then iterates the cached rows. A warm run still checks the family profile using a fixture. The expired run simulates a fetch after one hour. All measurements below are from one development machine.
+The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization, storage and publication, then iterates the cached rows. An immediate repeat fetches the same list again. Both runs include profile checks before and after each catalog. All measurements below are from one development machine.
 
-| Cards | JSON | SQLite | Cold prepare | Warm prepare | Expired prepare | Cold snapshot read |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 1.30 MiB | 1.35 MiB | 88 ms | 2 ms | 66 ms | 9 ms |
-| 5,000 | 6.51 MiB | 6.64 MiB | 426 ms | 3 ms | 297 ms | 42 ms |
-| 10,000 | 13.02 MiB | 13.23 MiB | 1,017 ms | 2 ms | 1,208 ms | 164 ms |
+| Cards | JSON | SQLite | Cold prepare | Repeat prepare | Cold snapshot read |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 1.30 MiB | 1.35 MiB | 121 ms | 68 ms | 13 ms |
+| 5,000 | 6.51 MiB | 6.64 MiB | 523 ms | 402 ms | 65 ms |
+| 10,000 | 13.02 MiB | 13.23 MiB | 1,071 ms | 809 ms | 112 ms |
 
-These synthetic rows already include full cards. Each size used 3, 1 and 3 simulated requests respectively, with zero description calls. The benchmark excludes network time, artwork, Kodi list construction, JSON-RPC, actual media database writes and playback. It cannot predict total sync time on Google TV.
+These synthetic rows already include full cards. Each run used three simulated requests, with zero description calls. The benchmark excludes network time, artwork, Kodi list construction, JSON-RPC, actual media database writes and playback. It cannot predict total sync time on Google TV.
 
 ## Offline replay of supplied responses
 
-A separate offline check used the ten matching detail responses with their catalog rows through the add-on entry point. All ten produced Russian plots, genres, secondary IDs and HTTPS posters. Eight had cast. A second simulation used all 1,510 catalog rows with those ten details and 1,500 synthetic responses. With simulated one-second waits and zero network latency, sync used 1,516 requests including profile checks before and after the catalog, two periodic checks and a final check. It selected 173 franchise posters. Repeats required one call with a fresh catalog and three after expiry. Raw responses are excluded from the repository. These measurements do not establish device performance or server quotas.
+A separate offline check used the ten matching detail responses with their catalog rows through the add-on entry point. All ten produced Russian plots, genres, secondary IDs and HTTPS posters. Eight had cast. A second simulation used all 1,510 catalog rows with those ten details and 1,500 synthetic responses. With simulated one-second waits and zero network latency, sync used 1,516 requests including profile checks before and after the catalog, two periodic checks and a final check. It selected 173 franchise posters. Both immediate and later repeats required three calls each. With watched import enabled and simulated empty viewing history, 624 targeted local updates applied all positive flags. Subsequent unchanged syncs required no further tag or count writes. Raw responses are excluded from the repository. These measurements do not establish device performance or server quotas.
+
+## Viewer import acceptance on Kodi 22
+
+1. Install the ZIP over a working test library. Record a custom tag, an in-progress item, a manually favorited item and a movie watched more than once. Keep the same viewer. Do not clear the library.
+2. Run sync with watched import off. Check **Movies → Categories** in Estuary. Compare **Soap4.me Favorites** to the service and **Soap4.me Watchlist** to the subset with zero local plays. Verify Kodi's own Favourites and other video categories. If necessary restart Kodi once for a menu reload.
+3. Enable watched import, read the date warning and sync. Check existing counts, resume points, custom tags and manual favorites. Clear one imported watch mark locally and sync again. The same server mark must not restore it.
+4. Check a future newly imported favorite after the scanner finishes. Repeat sync immediately and verify the three API calls when unchanged. Exercise category removal and recreation. Shared or custom layouts must retain their existing files.
+5. The offline checks used a simulated Kodi library and the 34 stock video XML files from the pinned Kodi tree. Creating the two nodes twice preserved every original file. Removing them left exactly the originals. Test the actual skin, storage permissions, scan callbacks and the cost of the first batch of local edits on Google TV.
 
 ## Reported on Google TV
 
@@ -67,8 +75,8 @@ The earlier catalog-only build imported 1,510 movies in 104 seconds. The add-on 
 
 1. Use a clean test library and fresh add-on data. Confirm the profile and record **Add-on status**. Keep input credentials and personal information out of test reports.
 2. Run **Sync all movies to the library**. Cancel after a few successful downloads. Run sync again. Check the progress counter resumes and the initial scan starts only after preparation. Time download and scan separately. Inspect one movie with and without UHD and check status after the scanner stops.
-3. Start a movie, stop after several minutes, add a favorite and mark another watched locally. Sync again within an hour. Confirm stable counts, favorites, watch status, positions and Recently added dates. Try a language change separately. The add-on must not send personal marks or positions.
-4. On the next manual refresh after one hour, check for new entries and the new fetch timestamp. Absent IDs stay in Kodi. Check continued library browsing during a network outage. Avoid deliberately triggering server rate limits.
+3. Start a movie, stop after several minutes, add a favorite and mark another watched locally. Sync again within an hour. Confirm stable counts, local favorites, watch status, positions and Recently added dates. Try a language change separately. The add-on must not send personal marks or positions.
+4. On the next manual refresh, check for new entries and the new fetch timestamp. Absent IDs stay in Kodi. Check continued library browsing during a network outage. Avoid deliberately triggering server rate limits.
 5. Check Adaptive, Ask quality and Kodi native on the same movies. Compare startup time, resolution, codec, seek, audio, subtitles and resume. Check one resolution cap. A global ISA limit may be stricter.
 6. Verify playback is blocked if the service profile changes elsewhere. Reconfirm the intended selection. In a separate test library verify a different viewer has independent history. A mixed library must refuse sync when automatic version grouping is enabled.
 

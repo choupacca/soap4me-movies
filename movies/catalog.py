@@ -1,4 +1,4 @@
-"""Normalize only static data. Never retain entire movie responses."""
+"""Keep verified viewer flags separate from static movie data."""
 
 import re
 import time
@@ -7,8 +7,6 @@ from urllib.parse import urlsplit
 
 from .api import positive
 from .storage import Problem, Temporary, with_plot
-
-HOUR = 3600
 
 
 def text(value):
@@ -113,7 +111,16 @@ def title(movie, russian):
     return next((movie[k] for k in order if movie.get(k)), "")
 
 
-def normalize(rows):
+def flag(value):
+    # Unknown, missing and malformed fields must never clear a mark.
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (str, int)) and str(value) in ("0", "1"):
+        return str(value) == "1"
+    return None
+
+
+def normalize(rows, marks=None):
     if not isinstance(rows, list):
         raise Temporary(30016)
     catalog = {}
@@ -127,6 +134,10 @@ def normalize(rows):
                                             for k in ("actors", "directors", "genres")):
                     item["complete"] = True
                 catalog[str(mid)] = dict(item, uhd=uhd(raw))
+                if marks is not None:
+                    pair = (flag(raw.get("liked")), flag(raw.get("watched")))
+                    if pair != (None, None):
+                        marks[str(mid)] = pair
     if not catalog:
         raise Temporary(30016)
     return catalog
@@ -145,33 +156,25 @@ def verify_profile(client, store, profile):
     store.put("verified", True)
 
 
-def prepare(client, store, profile):
-    """Prepare a new snapshot without changing the published cards."""
-    cached = store.get("catalog", {})
-    rows = None
-    updated = cached.get("at", 0)
-    warning = None
+def prepare(client, store, profile, marks=None):
+    """Refresh on every manual sync. Preserve the last snapshot on outages."""
+    fresh = {}
     try:
         verify_profile(client, store, profile)
-        # The ten-movie trial cached a full list without a post-fetch check.
-        if not cached or "rows" in cached or time.time() - updated >= HOUR:
-            rows = normalize(client.catalog())
+        rows = normalize(client.catalog(), fresh)
     except Temporary as exc:
-        if not cached or not store.get("verified"):
+        if not store.get("catalog") or not store.get("verified"):
             raise
-        warning = exc.args[0]
+        return exc.args[0]
 
-    if rows is not None:
-        # Never stage rows or advance the TTL until the same viewer is confirmed.
-        verify_profile(client, store, profile)
-        updated = time.time()
-        # Keep previous cards even when an ID disappears from the service.
-        for mid, movie in store.get("sample", {}).items():
-            movie.pop("checked", None)
-            store.save_movie(mid, movie)
-        store.put("sample", {})
-        store.restart_batch()
-        for mid, card in rows.items():
-            store.stage(mid, with_plot(card))
-        store.put("catalog", {"at": updated, "count": len(rows)})
-    return warning
+    verify_profile(client, store, profile)
+    if marks is not None:
+        marks.update(fresh)
+    for mid, movie in store.get("sample", {}).items():
+        movie.pop("checked", None)
+        store.save_movie(mid, movie)
+    store.put("sample", {})
+    store.restart_batch()
+    for mid, card in rows.items():
+        store.stage(mid, with_plot(card))
+    store.put("catalog", {"at": time.time(), "count": len(rows)})

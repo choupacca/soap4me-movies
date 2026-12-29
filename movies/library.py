@@ -37,7 +37,7 @@ def movie_count(prefix=None):
 def existing(profile):
     if xbmc.getCondVisibility("Library.IsScanningVideo"):
         raise Problem(30020)
-    # Only request counts on a normal repeat sync, even for large libraries.
+    # Check source ownership before requesting individual viewer fields.
     count = movie_count(LIBRARY)
     if count and (not profile or movie_count(source(profile)) != count):
         raise Problem(30019)

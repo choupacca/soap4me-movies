@@ -146,6 +146,7 @@ class Store:
     def reset_catalog(self):
         self.db.execute("DELETE FROM movies")
         self.db.execute("DELETE FROM incoming")
+        self.put("viewer_marks", {})
         self.put("catalog", {})
         self.put("sample", {})
 

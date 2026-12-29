@@ -6,7 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from movies.catalog import HOUR, prepare
+from movies.catalog import prepare
 from movies.storage import storage
 
 
@@ -34,12 +34,10 @@ class Fixture:
 def run(directory, size):
     fixture = Fixture(size)
     print(f"{size} movies, synthetic JSON {len(fixture.payload) / 2**20:.2f} MiB")
-    for phase in ("cold", "warm", "expired"):
+    for phase in ("cold", "repeat"):
         fixture.calls = 0
         start = time.perf_counter()
         with storage(directory, write=True) as db:
-            if phase == "expired":
-                db.put("catalog", dict(db.get("catalog"), at=time.time() - HOUR))
             prepare(fixture, db, {"fid": 0})
             db.publish()
         ready = time.perf_counter()

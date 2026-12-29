@@ -228,3 +228,31 @@ msgstr ""
 msgctxt "#30069"
 msgid "Session expired. Progress saved. Run sync again to sign in and resume."
 msgstr ""
+
+msgctxt "#30070"
+msgid "Import watched marks (Kodi may use today's date)"
+msgstr ""
+
+msgctxt "#30071"
+msgid "Create Soap4.me movie categories on sync"
+msgstr ""
+
+msgctxt "#30072"
+msgid "Remove Soap4.me categories and disable creation"
+msgstr ""
+
+msgctxt "#30073"
+msgid "Could not update all Soap4.me categories. Check the Kodi profile and custom library menus."
+msgstr ""
+
+msgctxt "#30074"
+msgid "Soap4.me categories disabled."
+msgstr ""
+
+msgctxt "#30075"
+msgid "Updating Soap4.me library marks"
+msgstr ""
+
+msgctxt "#30076"
+msgid "Scan completion not detected. Sync again after the scan to finish importing marks."
+msgstr ""
