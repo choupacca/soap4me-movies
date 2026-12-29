@@ -2,14 +2,14 @@
 
 Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular **Movies** library. Kodi handles search, filters, sorting, collections, favorites, watch history and resume points.
 
-**0.1.0** · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
+**0.2.0~beta.1** (GitHub pre-release `v0.2.0-beta.1`) · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
 
 **Original catalog build tested on Google TV with Kodi 22.** The library reached 1,512 of 1,512 catalog entries. The add-on database used 7.32 MiB, excluding Kodi's own databases and artwork. A later manual sync added new movies to **Recently added** and preserved playback progress. See [device results and limitations](docs/testing.md#reported-on-google-tv).
 
 ## Install or update
 
 1. Use Kodi 22 RC2 or later with `VideoLibrary.SetSourceContent` and **Local information only** (`metadata.local`) enabled. Early Piers builds may lack the method.
-2. Run `python3 build.py` in the project root. Copy `dist/plugin.video.soap4.me.movies-0.1.0.zip` to the device.
+2. Run `python3 build.py` in the project root. Copy `dist/plugin.video.soap4.me.movies-0.2.0~beta.1.zip` to the device.
 3. In Kodi choose **Add-ons → Install from zip file**. Select the built ZIP. If Kodi requires unknown sources, restore the previous setting after installation.
 4. For HLS playback install and enable **InputStream Adaptive 22** from the Kodi repository. The add-on uses the native player when ISA is unavailable.
 

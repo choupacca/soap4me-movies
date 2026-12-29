@@ -8,7 +8,7 @@ Run from the repository root with Python 3 and the standard library.
 python3 -m unittest discover -s tests -v
 python3 -m compileall -q main.py movies tests build.py
 python3 build.py
-python3 -m zipfile -t dist/plugin.video.soap4.me.movies-0.1.0.zip
+python3 -m zipfile -t dist/plugin.video.soap4.me.movies-0.2.0~beta.1.zip
 python3 -m tests.benchmark 10000
 git diff --check
 ```
