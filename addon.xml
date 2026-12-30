@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="plugin.video.soap4.me.movies" name="Soap4.me Movies" version="0.2.0~beta.2" provider-name="choupacca">
+<addon id="plugin.video.soap4.me.movies" name="Soap4.me Movies" version="0.2.0" provider-name="choupacca">
   <requires>
     <import addon="xbmc.python" version="3.1.1"/>
     <import addon="xbmc.addon" version="21.90.902"/>

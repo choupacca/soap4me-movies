@@ -33,7 +33,7 @@ class PackagingTests(unittest.TestCase):
                 prefix = "plugin.video.soap4.me.movies/"
                 self.assertTrue(all(name.startswith(prefix) for name in archive.namelist()))
                 manifest = ET.fromstring(archive.read(prefix + "addon.xml"))
-                self.assertEqual(manifest.attrib["version"], "0.2.0~beta.2")
+                self.assertEqual(manifest.attrib["version"], "0.2.0")
                 self.assertEqual(manifest.attrib["id"] + "/", prefix)
                 extension = manifest.find("extension[@point='xbmc.python.pluginsource']")
                 self.assertEqual(extension.find("medialibraryscanpath[@content='movies']").text, "library/")

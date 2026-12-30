@@ -1,6 +1,6 @@
-# Independent review brief for Soap4.me Movies 0.2.0~beta.2
+# Independent review brief for Soap4.me Movies 0.2.0
 
-Review [PR #2](https://github.com/choupacca/soap4me-movies/pull/2) in `choupacca/soap4me-movies`, branch `feature/movie-favorites-and-history`, against `main`. Record the reviewed commit SHA. For the focused re-review, compare the branch head with published beta 2 (`54966c4`). The version string is unchanged. Build the ZIP from the reviewed commit. Use a clean checkout and Python 3.
+Compare `v0.1.0` with `v0.2.0` for the changes in [PR #2](https://github.com/choupacca/soap4me-movies/pull/2). For the focused recovery checks, compare published beta 2 (`54966c4`) with `v0.2.0`. Record the reviewed commit SHA. Build the ZIP from that commit using a clean checkout and Python 3.
 
 **Scope.** Assess correctness and regression risk for Kodi 22 RC2 or later. Use synthetic fixtures only. Do not contact Soap4.me, fetch posters or streams, request credentials, edit a real Kodi library, change the branch, merge or publish. Keep findings separate from feature requests. Outbound history sync and automated updates are out of scope.
 

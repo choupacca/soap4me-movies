@@ -7,7 +7,7 @@ On Kodi 22 the Google TV library reached 1,512 of 1,512 catalog entries. The tes
 - Check cancellation and manual resume during a future device import.
 - Track the isolated ISA error for ID 1488. Keep unavailable films in the library. Avoid automatic stream probes or retries.
 
-## PR #2 — one-way viewer import
+## Movies 0.2.0 — one-way viewer import
 
 With watched import off, both categories appeared on Google TV. Sync picked up favorites added and removed on the website and preserved resume points. Watchlist used Kodi play counts. Kodi Favourites stays manual.
 
@@ -25,6 +25,6 @@ Local changes stay in Kodi. The current build never uploads personal state.
 
 - Scheduled catalog updates, metadata corrections on existing cards and handling withdrawn titles.
 - Multiple viewers on one device, cache backup and restore, and subtitle service integration.
-- Distribution through a Kodi repository with add-on updates. No release automation is part of this PR.
+- Distribution through a Kodi repository with add-on updates.
 
 Keep manual sync and a single adaptive stream per film. Revisit pagination, incremental server feeds or video versions only if the service exposes them.

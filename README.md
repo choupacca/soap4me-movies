@@ -2,20 +2,20 @@
 
 Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular **Movies** library. Kodi handles search, filters, sorting, collections, favorites, watch history and resume points.
 
-**0.2.0~beta.2** (GitHub pre-release `v0.2.0-beta.2`) · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
+[**Stable 0.2.0**](https://github.com/choupacca/soap4me-movies/releases/tag/v0.2.0) · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
 
 **Tested on a Sony XR-55X90K with Google TV and Kodi 22.** The original catalog build imported all 1,512 movies in the test catalog. The add-on database used 7.32 MiB, excluding Kodi's own databases and artwork. A later manual sync added new movies to **Recently added** and preserved playback progress. See [device results and limitations](docs/testing.md#reported-on-google-tv).
 
-This branch adds interrupted import recovery and a partial scan warning after the published beta 2. Build from source to test those fixes. The add-on version is unchanged.
+Version 0.2.0 adds **Soap4.me Favorites** and **Soap4.me Watchlist** to Movies, optional watched import and a summary after each successful sync.
 
 ## Install or update
 
 1. Use Kodi 22 RC2 or later with `VideoLibrary.SetSourceContent` and **Local information only** (`metadata.local`) enabled. Early Piers builds may lack the method.
-2. Run `python3 build.py` in the project root. Copy `dist/plugin.video.soap4.me.movies-0.2.0~beta.2.zip` to the device.
+2. Download [plugin.video.soap4.me.movies-0.2.0.zip](https://github.com/choupacca/soap4me-movies/releases/download/v0.2.0/plugin.video.soap4.me.movies-0.2.0.zip) to the device. To build it yourself, run `python3 build.py` in the project root and use the ZIP in `dist/`.
 3. In Kodi choose **Add-ons → Install from zip file**. Select the built ZIP. If Kodi requires unknown sources, restore the previous setting after installation.
 4. For HLS playback install and enable **InputStream Adaptive 22** from the Kodi repository. The add-on uses the native player when ISA is unavailable.
 
-To update the full metadata build, install the ZIP over the existing add-on and keep its data. The first write upgrades the local database automatically. If an earlier build left an unfinished import, the next sync fetches the catalog again and restarts only the unpublished work. Published films and their URLs stay in place. Uninstalling alone may leave add-on data or library entries. Deleting the add-on database breaks the link to those existing entries and discards saved progress. The add-on never clears a library.
+To upgrade from 0.1.0 or a 0.2.0 beta, install the ZIP over the existing add-on. Keep the same profile, library and add-on data. The first write upgrades the local database automatically. If an earlier build left an unfinished import, the next sync fetches the catalog again and restarts only the unpublished work. Published films and their URLs stay in place. Uninstalling alone may leave add-on data or library entries. Deleting the add-on database breaks the link to those existing entries and discards saved progress. The add-on never clears a library.
 
 ## Use
 

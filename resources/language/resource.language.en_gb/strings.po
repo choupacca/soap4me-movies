@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Soap4.me Movies 0.2.0~beta.2\n"
+"Project-Id-Version: Soap4.me Movies 0.2.0\n"
 "Language: en_GB\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
