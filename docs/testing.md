@@ -21,6 +21,8 @@ An offline migration check used temporary databases produced by both earlier bui
 
 An offline regression changes the vote count on 43 cached movies and adds three films that need descriptions. The download dialog counts only those three requests and reaches 100% after the third. The summary reports three new cards, 43 updates and seven requests including the catalog and profile checks. Tests also cover both passes of mark import, unchanged repeats, profile resets, skipped descriptions, missed callbacks, stale results and offline status.
 
+An interruption test runs the entry point in a child process. The simulated Kodi library persists a change and exits the process before returning its reply. After a manual unwatch, another sync must preserve the local choice. Removing the service favorite must remove only the imported tag. Separate tests cover malformed replies, explicit rejection, replacement records, profile reset and a scan that signals completion with only some new IDs present. The partial scan must preserve the previous report and the next sync must apply only missing marks.
+
 ## Synthetic load
 
 The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization, storage and publication, then iterates the cached rows. An immediate repeat fetches the same list again. Both runs include profile checks before and after each catalog. All measurements below are from one development machine.
@@ -32,6 +34,8 @@ The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, post
 | 10,000 | 13.02 MiB | 13.23 MiB | 1,071 ms | 809 ms | 112 ms |
 
 These synthetic rows already include full cards. Each run used three simulated requests, with zero description calls. The benchmark excludes network time, artwork, Kodi list construction, JSON-RPC, actual media database writes and playback. It cannot predict total sync time on Google TV.
+
+A separate entry-point simulation started with 1,500 and 10,000 existing Kodi movies, all eligible for a favorite and a watched mark. Each run used three service requests. The first import used 3,005 and 20,005 local JSON-RPC calls respectively, including one fresh read and one combined write per changed film. Both unchanged repeats used five local calls with zero movie writes. The SQLite recovery log was empty after each successful pass.
 
 ## Offline replay of supplied responses
 
@@ -47,11 +51,25 @@ A separate offline check used the ten matching detail responses with their catal
 
 ## Reported on Google TV
 
+### 0.2.0 beta 2 on Kodi 22
+
+On the same **Sony XR-55X90K** with Google TV, the tester enabled **Import watched marks** in the [published beta 2](https://github.com/choupacca/soap4me-movies/releases/tag/v0.2.0-beta.2) with an existing library.
+
+| Check | Observation |
+| --- | --- |
+| First import | 457 watched marks, three API requests and no other reported changes. The tester estimated about one minute. |
+| Watchlist | 104 films before import and 85 after. Only favorites with zero local plays qualify. |
+| Last played | Kodi displayed the import date. The service supplied no viewing date for this import. |
+| Immediate repeat | Zero imported marks, three API requests and a much faster sync. |
+| Manual unwatch | After **Mark as unwatched** in Kodi, the next sync left that movie unwatched. |
+
+The tester has yet to compare both summary displays, verify the progress counter with a mix of catalog updates and new films, or check a newly scanned favorite. The interrupted-write recovery and partial scan warning were added after this build and have only been tested offline.
+
 ### 0.2.0 beta 1 on Kodi 22
 
 The tester used a **Sony XR-55X90K** running Google TV with Kodi 22, kept the existing library and left **Import watched marks** off. Manual sync added three films and preserved existing resume points. Both Soap4.me categories appeared. Adding and removing a favorite on the website was reflected in Kodi after sync. Watchlist showed favorites with zero local plays. Marking one as watched in Kodi removed it from Watchlist and kept it in Favorites.
 
-The tester recalled a progress total of about 46. The published beta included catalog-only changes in that total. The exact changes on this device are unknown. The corrected counter and sync summary have offline coverage only. Watched import with the setting enabled still needs a device check.
+The tester recalled a progress total of about 46. The published beta included catalog-only changes in that total. The exact changes on this device are unknown.
 
 ### Full metadata build on Kodi 22
 

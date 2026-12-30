@@ -1352,6 +1352,147 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(self.updates(), [dict(movieid=103, tag=["Changed", main.viewer.TAG])])
         self.assertEqual(set(self.state("viewer_marks")), {"3"})
 
+    def test_bad_json_after_success_keeps_tag_ownership_and_manual_unwatch(self):
+        self.sync(MOVIES[:2])
+        self.records = [self.local_record(), self.local_record(2)]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def broken(raw):
+            req = json.loads(raw)
+            if req["method"] == "VideoLibrary.GetMovieDetails" and req["params"]["movieid"] == 102:
+                return "{"
+            return self.rpc(raw)
+
+        kodi.executeJSONRPC = broken
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.error(30018)
+        self.assertEqual(self.records[0]["playcount"], 1)
+        self.records[0]["playcount"] = 0
+        kodi.executeJSONRPC = self.rpc
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual([r["playcount"] for r in self.records], [0, 1])
+        self.run_url(ROOT + "sync/", FAMILY, [dict(r, liked=False) for r in MOVIES[:2]], FAMILY)
+        self.assertEqual([r["tag"] for r in self.records], [["My tag"], ["My tag"]])
+
+    def test_process_exit_inside_kodi_write_preserves_tag_and_manual_unwatch(self):
+        import subprocess
+
+        self.sync(MOVIES[:2])
+        # Persist only the simulated Kodi record. The child exits before the RPC returns.
+        child = """
+import json, os, sys
+from pathlib import Path
+sys.path[:0] = sys.argv[1:3]
+import test_addon as fx
+case = fx.PluginTests()
+case.setUp()
+case.directory = Path(sys.argv[3])
+fx.main.xbmcvfs.translatePath.return_value = str(case.directory)
+case.path = fx.library.source(case.state('profile'))
+case.records = [case.local_record(), case.local_record(2)]
+case.addon.getSettingBool.side_effect = lambda key: key == 'watched'
+def stop(raw):
+    answer = case.rpc(raw)
+    if json.loads(raw)['method'] == 'VideoLibrary.SetMovieDetails':
+        (case.directory / 'kodi.json').write_text(json.dumps(case.records))
+        os._exit(99)
+    return answer
+fx.kodi.executeJSONRPC = stop
+case.run_url(fx.ROOT + 'sync/', fx.FAMILY, fx.MOVIES[:2], fx.FAMILY)
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", child, str(Path(main.__file__).parent),
+                                 str(Path(__file__).parent), str(self.directory)], timeout=20)
+        self.assertEqual(result.returncode, 99)
+        self.records = json.loads((self.directory / "kodi.json").read_text())
+        self.assertEqual(self.records[0]["playcount"], 1)
+        self.assertIn(main.viewer.TAG, self.records[0]["tag"])
+        self.records[0]["playcount"] = 0
+        self.addon.getSettingBool.side_effect = lambda key: key == "watched"
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual([r["playcount"] for r in self.records], [0, 1])
+        self.run_url(ROOT + "sync/", FAMILY, [dict(r, liked=False) for r in MOVIES[:2]], FAMILY)
+        self.assertEqual([r["tag"] for r in self.records], [["My tag"], ["My tag"]])
+
+    def test_lost_watch_reply_preserves_preexisting_tag_and_manual_unwatch(self):
+        self.sync([film(1)])
+        self.records = [self.local_record(tag=[main.viewer.TAG])]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def lost_reply(raw):
+            answer = self.rpc(raw)
+            return "{" if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails" else answer
+
+        kodi.executeJSONRPC = lost_reply
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30018)
+        self.assertEqual(self.updates(), [dict(movieid=101, playcount=1)])
+        self.records[0]["playcount"] = 0
+        kodi.executeJSONRPC = self.rpc
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertFalse(self.updates())
+        with storage(self.directory) as db:
+            self.assertFalse(db.viewer_writes())
+
+    def test_pending_writes_do_not_follow_replaced_ids_or_profile_resets(self):
+        self.sync(MOVIES[:2])
+        with storage(self.directory, write=True) as db:
+            for mid in ("1", "2"):
+                db.start_viewer_write(mid, 100 + int(mid), {"tag": [], "playcount": 1})
+        self.records = [self.local_record(movieid=201, tag=[main.viewer.TAG])]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=201, playcount=1)])
+        with storage(self.directory, write=True) as db:
+            self.assertEqual(set(db.viewer_writes()), {"2"})
+            db.reset_catalog()
+            self.assertFalse(db.viewer_writes())
+
+    def test_explicit_rejection_retries_watch_on_next_manual_sync(self):
+        self.sync([film(1)])
+        self.records = [self.local_record()]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def reject(raw):
+            if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails":
+                return json.dumps({"error": {"code": -32602}})
+            return self.rpc(raw)
+
+        kodi.executeJSONRPC = reject
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30018)
+        kodi.executeJSONRPC = self.rpc
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=["My tag", main.viewer.TAG], playcount=1)])
+
+    def test_partial_scan_keeps_successes_and_previous_summary_until_manual_retry(self):
+        self.sync([dict(film(1), liked=False)])
+        old = self.state("last_sync")
+        self.assertIsNotNone(old)
+        self.records = [self.local_record()]
+        rows = [dict(film(1), liked=False), film(2), film(3)]
+        self.clock += 60
+        self.dialog.ok.reset_mock()
+
+        def partial():
+            self.records.append(self.local_record(2))
+            return True
+
+        with patch.object(main.viewer.ScanMonitor, "wait", side_effect=partial):
+            self.run_url(ROOT + "sync/", FAMILY, rows, FAMILY)
+        self.assertIn(main.viewer.TAG, self.records[1]["tag"])
+        self.assertEqual(self.state("last_sync"), old)
+        self.dialog.ok.assert_not_called()
+        self.dialog.notification.assert_called_with(main.NAME, "30076")
+        self.assertEqual(len(self.requests), 8)
+        self.assertEqual(set(self.state("viewer_marks")), {"1", "2"})
+        self.records.append(self.local_record(3))
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, rows, FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=103, tag=["My tag", main.viewer.TAG])])
+        self.assertEqual(self.state("last_sync")["added"], 1)
+        self.assertEqual(len(self.requests), 11)
+
     def test_post_scan_applies_new_ids_without_lock_or_http(self):
         self.import_setup()
         self.addon.getSettingBool.side_effect = lambda name: name == "watched"

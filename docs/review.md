@@ -1,6 +1,6 @@
 # Independent review brief for Soap4.me Movies 0.2.0~beta.2
 
-Review [PR #2](https://github.com/choupacca/soap4me-movies/pull/2) in `choupacca/soap4me-movies`, branch `feature/movie-favorites-and-history`, against `main`. Record the reviewed commit SHA. Review the entire diff, including packaging, settings and documentation. Use a clean checkout and Python 3.
+Review [PR #2](https://github.com/choupacca/soap4me-movies/pull/2) in `choupacca/soap4me-movies`, branch `feature/movie-favorites-and-history`, against `main`. Record the reviewed commit SHA. For the focused re-review, compare the branch head with published beta 2 (`54966c4`). The version string is unchanged. Build the ZIP from the reviewed commit. Use a clean checkout and Python 3.
 
 **Scope.** Assess correctness and regression risk for Kodi 22 RC2 or later. Use synthetic fixtures only. Do not contact Soap4.me, fetch posters or streams, request credentials, edit a real Kodi library, change the branch, merge or publish. Keep findings separate from feature requests. Outbound history sync and automated updates are out of scope.
 
@@ -12,7 +12,12 @@ Run the [offline checks](testing.md#offline-checks), report the Python version a
 
 Compare a verified list with an immediate refresh and a failed refresh. No movie writes may reach the service. Check both watched settings, malformed and absent flags, manual unwatches, positive play counts, partial viewings, deleted and re-created Kodi records, custom tags, mixed sources and local JSON-RPC failures. Verify that only owned tags are removed.
 
-Test new movies awaiting asynchronous Kodi IDs, an interrupted scan and a late callback after another sync. Check category installation and removal on a stock tree, an existing custom menu, damaged input and a shared profile. Check the [documented Kodi date behavior](architecture.md#viewer-import-and-categories). The device observations predate this change.
+Test new movies awaiting asynchronous Kodi IDs, an interrupted scan and a late callback after another sync. Check category installation and removal on a stock tree, an existing custom menu, damaged input and a shared profile. Check the [documented Kodi date behavior](architecture.md#viewer-import-and-categories). Beta 2 device results cover optional watched import and manual unwatches.
+
+## Focused recovery checks
+
+1. Terminate the process after Kodi applies a tag and watched mark but before the reply. Manually unwatch, sync again and then remove the service favorite. Check that the unwatch and custom tags survive and the imported tag disappears. Compare a malformed reply with an explicit rejection. Try a replaced Kodi ID and a profile reset.
+2. Signal scan completion with only one of two new favorites present. Verify that only the available movie changes, a warning appears and the previous successful summary remains. Add the second ID and sync again. Check for duplicate writes and extra service requests.
 
 ## Priority scenarios
 

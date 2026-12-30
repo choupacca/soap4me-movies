@@ -318,11 +318,15 @@ def main(argv):
                         or account_id(addon.getSettingString("login").strip()) != profile["account"]):
                     return
                 if observer:
-                    viewer.apply(store, profile, pending, observer, strings, summary)
+                    pending = viewer.apply(store, profile, pending, observer, strings, summary)
                 if monitor.abortRequested():
                     return
-                summary["at"] = time.time()
-                store.put("last_sync", summary)
+                if not pending:
+                    summary["at"] = time.time()
+                    store.put("last_sync", summary)
+            if pending:
+                xbmcgui.Dialog().notification(NAME, strings(30076))
+                return
             xbmcgui.Dialog().ok(strings(30077), library.sync_summary(summary, strings))
     except Exception as exc:
         code = exc.args[0] if isinstance(exc, Problem) else 30026

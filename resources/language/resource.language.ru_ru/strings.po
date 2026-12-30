@@ -254,8 +254,8 @@ msgid "Updating Soap4.me library marks"
 msgstr "Обновление отметок Soap4.me в медиатеке"
 
 msgctxt "#30076"
-msgid "Scan completion not detected. Sync again after the scan to finish importing marks."
-msgstr "Завершение сканирования не обнаружено. После сканирования повторите синхронизацию для импорта отметок."
+msgid "Some library marks are still pending. Sync again after Kodi finishes scanning."
+msgstr "Часть отметок ещё не импортирована. Повторите синхронизацию после сканирования медиатеки Kodi."
 
 msgctxt "#30077"
 msgid "Soap4.me Movies — Sync results"

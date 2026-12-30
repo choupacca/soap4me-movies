@@ -19,12 +19,30 @@ def source(profile):
     return LIBRARY + profile["scope"] + "/"
 
 
+class RpcRejected(Problem):
+    """Kodi explicitly rejected the request, so it can be retried on the next sync."""
+
+
 def rpc(method, **params):
     request = dict(jsonrpc="2.0", id=1, method=method, params=params)
-    reply = json.loads(xbmc.executeJSONRPC(json.dumps(request)))
-    if "result" not in reply:
+    raw = xbmc.executeJSONRPC(json.dumps(request))
+    try:
+        reply = json.loads(raw)
+    except (ValueError, TypeError):
+        raise Problem(30018) from None
+    if not isinstance(reply, dict):
         raise Problem(30018)
-    return reply["result"]
+    if isinstance(reply.get("error"), dict) and "result" not in reply:
+        raise RpcRejected(30018)
+    result = reply.get("result")
+    if method in ("VideoLibrary.SetMovieDetails", "VideoLibrary.SetSourceContent"):
+        if result != "OK":
+            raise Problem(30018)
+    elif not isinstance(result, dict):
+        raise Problem(30018)
+    elif method == "VideoLibrary.GetMovieDetails" and not isinstance(result.get("moviedetails"), dict):
+        raise Problem(30018)
+    return result
 
 
 def movie_count(prefix=None):

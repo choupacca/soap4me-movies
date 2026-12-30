@@ -55,6 +55,33 @@ def changes(record, liked, watched, prior):
     return updates
 
 
+def recover(store, history, records, path):
+    writes = store.viewer_writes()
+    if not writes:
+        return
+    resolved = []
+    for record in records:
+        mid = record.get("uniqueid", {}).get("soap4me")
+        if not isinstance(mid, str) or mid not in writes or not matches(record, mid, path):
+            continue
+        movieid, tag, watched = writes[mid]
+        if record.get("movieid") == movieid:
+            prior = history.get(mid, {})
+            if prior.get("movieid") != movieid:
+                prior = {"movieid": movieid}
+            if tag:
+                # The tag was absent before an add, or already ours before a removal.
+                if not isinstance(record.get("tag"), list):
+                    raise Problem(30018)
+                prior["owned"] = TAG in record["tag"]
+            if watched:
+                # A zero count could be a manual unwatch after the interrupted write.
+                prior["watched"] = True
+            history[mid] = prior
+        resolved.append(mid)
+    store.save_viewer_marks(history, resolved)
+
+
 def apply(store, profile, marks, monitor, strings, summary):
     """Return records not yet present in Kodi for a second pass after the scan."""
     path = library.source(profile)
@@ -63,6 +90,8 @@ def apply(store, profile, marks, monitor, strings, summary):
     history = store.get("viewer_marks", {})
     pending = marks.copy()
     records = result.get("movies", [])
+    recover(store, history, records, path)
+    completed = []
     progress = None
     try:
         for index, record in enumerate(records):
@@ -71,7 +100,7 @@ def apply(store, profile, marks, monitor, strings, summary):
             mid = record.get("uniqueid", {}).get("soap4me")
             if not isinstance(mid, str) or mid not in pending or not matches(record, mid, path):
                 continue
-            liked, watched = pending.pop(mid)
+            liked, watched = pending[mid]
             movieid = record["movieid"]
             prior = history.get(mid, {})
             if prior.get("movieid") != movieid:
@@ -90,7 +119,13 @@ def apply(store, profile, marks, monitor, strings, summary):
                     continue
                 updates = changes(record, liked, watched, prior)
                 if updates:
-                    library.rpc("VideoLibrary.SetMovieDetails", movieid=movieid, **updates)
+                    store.start_viewer_write(mid, movieid, updates)
+                    try:
+                        library.rpc("VideoLibrary.SetMovieDetails", movieid=movieid, **updates)
+                    except library.RpcRejected:
+                        completed.append(mid)
+                        raise
+                    completed.append(mid)
                     if "tag" in updates:
                         prior["owned"] = liked
                         summary["added" if liked else "removed"] += 1
@@ -104,9 +139,12 @@ def apply(store, profile, marks, monitor, strings, summary):
             if watched is False or (watched is True and known):
                 prior["watched"] = watched
             history[mid] = prior
+            if (liked and not isinstance(record.get("tag"), list)) or (watched and not prior.get("watched")):
+                continue
+            del pending[mid]
     finally:
         # Keep acknowledgements for successful writes if a later record fails.
         if progress:
             progress.close()
-        store.put("viewer_marks", history)
+        store.save_viewer_marks(history, completed)
     return pending

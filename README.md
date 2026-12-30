@@ -6,6 +6,8 @@ Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular 
 
 **Tested on a Sony XR-55X90K with Google TV and Kodi 22.** The original catalog build imported all 1,512 movies in the test catalog. The add-on database used 7.32 MiB, excluding Kodi's own databases and artwork. A later manual sync added new movies to **Recently added** and preserved playback progress. See [device results and limitations](docs/testing.md#reported-on-google-tv).
 
+This branch adds interrupted import recovery and a partial scan warning after the published beta 2. Build from source to test those fixes. The add-on version is unchanged.
+
 ## Install or update
 
 1. Use Kodi 22 RC2 or later with `VideoLibrary.SetSourceContent` and **Local information only** (`metadata.local`) enabled. Early Piers builds may lack the method.
@@ -26,7 +28,7 @@ Each manual sync fetches a fresh catalog, including viewer flags. With a valid s
 
 Sync checks the family profile before and after fetching the catalog. If the second check fails, the new list is discarded. After downloading descriptions, sync checks the family profile again before showing the new cards to Kodi. If the check times out, run sync again to verify and reuse the saved work. If the profile changed, restore it and run sync again. Only descriptions from the last unconfirmed interval need downloading again.
 
-**Sync results.** After manual sync, a short dialog shows new and updated movie cards in the add-on cache, additions (+) and removals (−) in Soap4.me Favorites, watched marks imported into Kodi and the number of Soap4.me API requests. A skipped movie (HTTP 404) is listed separately. Kodi may still be scanning. Check **Add-on status** for the current number of imported movies. A cancelled sync, a failed run or a scan using stale data leaves the previous report in place.
+**Sync results.** After manual sync, a short dialog shows new and updated movie cards in the add-on cache, additions (+) and removals (−) in Soap4.me Favorites, watched marks imported into Kodi and the number of Soap4.me API requests. A skipped movie (HTTP 404) is listed separately. Kodi may still be scanning. Check **Add-on status** for the current number of imported movies. A cancelled sync, a failed run or a scan using stale data leaves the previous report in place. If Kodi finishes scanning with marks still pending, the add-on keeps the previous report and asks you to sync again.
 
 **One viewer per library.** Use a separate Kodi profile with separate media information and add-on settings for another viewer. Changing the add-on login blocks playback and status for the old account. Its movies and cached cards remain visible in that Kodi profile.
 
@@ -47,7 +49,7 @@ Category creation defaults to on. **Remove Soap4.me categories and disable creat
 - Changes on the service appear on the next successful manual sync. Leave Kodi running through the scan. If interrupted, sync again to apply missing marks.
 - The add-on retains films that disappear from the catalog. A card can remain visible even if the stream is unavailable. The status counts can diverge.
 - Existing cards from the catalog-only trial keep their original metadata. For a fresh import use an empty test library with its own add-on data. Avoid deleting a working library.
-- No favorites, history or resume positions are uploaded. Server resume positions are ignored. On Google TV, beta 1 passed checks for both categories, favorite changes and local resume points. Optional watched import has offline coverage only.
+- No favorites, history or resume positions are uploaded. Server resume positions are ignored. On Google TV, beta 1 passed checks for both categories, favorite changes and local resume points. On the same TV, beta 2 imported 457 watched marks. A repeat imported zero, and a manual unwatch survived another sync.
 
 ## Playback
 

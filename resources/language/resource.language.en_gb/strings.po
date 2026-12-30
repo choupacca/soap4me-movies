@@ -254,7 +254,7 @@ msgid "Updating Soap4.me library marks"
 msgstr ""
 
 msgctxt "#30076"
-msgid "Scan completion not detected. Sync again after the scan to finish importing marks."
+msgid "Some library marks are still pending. Sync again after Kodi finishes scanning."
 msgstr ""
 
 msgctxt "#30077"

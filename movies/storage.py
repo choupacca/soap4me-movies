@@ -137,7 +137,24 @@ class Store:
             raise Problem(30020) from None
         if version != self.db.execute("PRAGMA data_version").fetchone():
             # A different writer changed the snapshot or profile between transactions.
+            self.db.rollback()
             raise Problem(30020)
+
+    def viewer_writes(self):
+        return {mid: (movieid, tag, watched) for mid, movieid, tag, watched in
+                self.db.execute("SELECT mid,movieid,tag,watched FROM viewer_writes")}
+
+    def start_viewer_write(self, mid, movieid, updates):
+        # Kodi can commit a change even if the process never receives its reply.
+        self.db.execute("REPLACE INTO viewer_writes VALUES (?,?,?,?)",
+                        (mid, movieid, "tag" in updates, "playcount" in updates))
+        self.checkpoint()
+
+    def save_viewer_marks(self, history, completed):
+        if not self.db.in_transaction:
+            return  # Lost the writer lock during a checkpoint.
+        self.put("viewer_marks", history)
+        self.db.executemany("DELETE FROM viewer_writes WHERE mid=?", ((mid,) for mid in completed))
 
     def enrich(self, mid, movie, extra):
         enriched = merge(extra, movie)
@@ -153,6 +170,7 @@ class Store:
     def reset_catalog(self):
         self.db.execute("DELETE FROM movies")
         self.db.execute("DELETE FROM incoming")
+        self.db.execute("DELETE FROM viewer_writes")
         self.put("viewer_marks", {})
         self.put("last_sync", None)
         self.put("catalog", {})
@@ -171,6 +189,8 @@ def storage(directory, write=False):
                        "mid TEXT PRIMARY KEY, data TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0, download TEXT)")
             if write:
                 db.execute("BEGIN IMMEDIATE")
+                db.execute("CREATE TABLE IF NOT EXISTS viewer_writes("
+                           "mid TEXT PRIMARY KEY, movieid INTEGER, tag INTEGER, watched INTEGER)")
                 if db.execute("PRAGMA user_version").fetchone()[0] == 0:
                     # Neither earlier schema verified the catalog before staging it.
                     if "download" not in {row[1] for row in db.execute("PRAGMA table_info(incoming)")}:
