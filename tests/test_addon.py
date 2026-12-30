@@ -1448,6 +1448,46 @@ case.run_url(fx.ROOT + 'sync/', fx.FAMILY, fx.MOVIES[:2], fx.FAMILY)
             db.reset_catalog()
             self.assertFalse(db.viewer_writes())
 
+    def test_empty_rpc_error_after_write_keeps_tag_ownership_and_manual_unwatch(self):
+        self.sync([film(1)])
+        self.records = [self.local_record()]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def damaged(raw):
+            answer = self.rpc(raw)
+            if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails":
+                return json.dumps({"jsonrpc": "2.0", "id": 1, "error": {}})
+            return answer
+
+        kodi.executeJSONRPC = damaged
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30018)
+        self.assertEqual(self.records[0]["playcount"], 1)
+        self.assertIn(main.viewer.TAG, self.records[0]["tag"])
+        self.records[0]["playcount"] = 0
+        kodi.executeJSONRPC = self.rpc
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=["My tag"])])
+        self.assertEqual(self.records[0]["playcount"], 0)
+        self.assertEqual(self.state("last_sync")["requests"], 3)
+        with storage(self.directory) as db:
+            self.assertFalse(db.viewer_writes())
+
+    def test_malformed_or_mismatched_errors_are_not_confirmed_rejections(self):
+        error = {"code": -32602, "message": "Invalid params"}
+        response = {"jsonrpc": "2.0", "id": 1, "error": error}
+        for change in ({"error": {"code": -32602}}, {"error": {"message": "Invalid params"}},
+                       {"error": dict(error, code=True)}, {"error": dict(error, code="-32602")},
+                       {"error": dict(error, message=1)}, {"error": dict(error, message=" ")},
+                       {"id": 2}, {"id": True}, {"jsonrpc": "1.0"}, {"result": "OK"}):
+            with self.subTest(change=change):
+                kodi.executeJSONRPC = Mock(return_value=json.dumps({**response, **change}))
+                with self.assertRaises(library.Problem) as exc:
+                    library.rpc("VideoLibrary.SetMovieDetails", movieid=101, playcount=1)
+                self.assertNotIsInstance(exc.exception, library.RpcRejected)
+                self.assertEqual(exc.exception.args, (30018,))
+
     def test_explicit_rejection_retries_watch_on_next_manual_sync(self):
         self.sync([film(1)])
         self.records = [self.local_record()]
@@ -1455,7 +1495,8 @@ case.run_url(fx.ROOT + 'sync/', fx.FAMILY, fx.MOVIES[:2], fx.FAMILY)
 
         def reject(raw):
             if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails":
-                return json.dumps({"error": {"code": -32602}})
+                return json.dumps({"jsonrpc": "2.0", "id": 1,
+                                   "error": {"code": -32602, "message": "Invalid params", "data": {}}})
             return self.rpc(raw)
 
         kodi.executeJSONRPC = reject
@@ -1539,7 +1580,8 @@ case.run_url(fx.ROOT + 'sync/', fx.FAMILY, fx.MOVIES[:2], fx.FAMILY)
         def fail_second(raw):
             req = json.loads(raw)
             if req["method"] == "VideoLibrary.SetMovieDetails" and req["params"]["movieid"] == 102:
-                return json.dumps({"error": {"code": 1}})
+                return json.dumps({"jsonrpc": "2.0", "id": 1,
+                                   "error": {"code": -32602, "message": "Invalid params"}})
             return self.rpc(raw)
         kodi.executeJSONRPC = fail_second
         self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)

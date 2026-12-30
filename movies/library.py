@@ -32,8 +32,15 @@ def rpc(method, **params):
         raise Problem(30018) from None
     if not isinstance(reply, dict):
         raise Problem(30018)
-    if isinstance(reply.get("error"), dict) and "result" not in reply:
-        raise RpcRejected(30018)
+    if "error" in reply:
+        # Only a complete rejection for this request can clear the recovery entry.
+        error = reply["error"]
+        if ("result" not in reply and reply.get("jsonrpc") == request["jsonrpc"]
+                and type(reply.get("id")) is int and reply["id"] == request["id"]
+                and isinstance(error, dict) and type(error.get("code")) is int
+                and isinstance(error.get("message"), str) and error["message"].strip()):
+            raise RpcRejected(30018)
+        raise Problem(30018)
     result = reply.get("result")
     if method in ("VideoLibrary.SetMovieDetails", "VideoLibrary.SetSourceContent"):
         if result != "OK":
