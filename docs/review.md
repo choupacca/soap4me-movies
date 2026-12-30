@@ -1,4 +1,4 @@
-# Independent review brief for Soap4.me Movies 0.2.0~beta.1
+# Independent review brief for Soap4.me Movies 0.2.0~beta.2
 
 Review [PR #2](https://github.com/choupacca/soap4me-movies/pull/2) in `choupacca/soap4me-movies`, branch `feature/movie-favorites-and-history`, against `main`. Record the reviewed commit SHA. Review the entire diff, including packaging, settings and documentation. Use a clean checkout and Python 3.
 

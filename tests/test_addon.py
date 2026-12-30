@@ -73,7 +73,7 @@ class PluginTests(unittest.TestCase):
         main.xbmcaddon.Addon.return_value = self.addon
         self.addon.getLocalizedString.side_effect = str
         self.addon.getAddonInfo.side_effect = {
-            "id": "plugin.video.soap4.me.movies", "version": "0.2.0~beta.1", "profile": directory.name
+            "id": "plugin.video.soap4.me.movies", "version": "0.2.0~beta.2", "profile": directory.name
         }.get
         self.addon.getSettingBool.return_value = False
         self.addon.getSettingInt.return_value = 0
@@ -473,7 +473,7 @@ class PluginTests(unittest.TestCase):
         self.credentials.update(login="alex+тест@example.invalid", password=" Пароль&=+% ")
         self.run_url(ROOT + "profile/", dict(LOGIN, ok="1"), FAMILY)
         req = self.requests[0]
-        self.assertEqual(req.get_header("User-agent"), "Kodi: plugin.video.soap4.me.movies v0.2.0~beta.1")
+        self.assertEqual(req.get_header("User-agent"), "Kodi: plugin.video.soap4.me.movies v0.2.0~beta.2")
         self.assertEqual(req.get_header("Content-type"), "application/x-www-form-urlencoded")
         self.assertEqual(parse_qs(req.data.decode()), {k: [v] for k, v in self.credentials.items()})
         self.assertNotIn("Пароль", str(kodi.log.call_args_list))
