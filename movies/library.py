@@ -19,12 +19,37 @@ def source(profile):
     return LIBRARY + profile["scope"] + "/"
 
 
+class RpcRejected(Problem):
+    """Kodi explicitly rejected the request, so it can be retried on the next sync."""
+
+
 def rpc(method, **params):
     request = dict(jsonrpc="2.0", id=1, method=method, params=params)
-    reply = json.loads(xbmc.executeJSONRPC(json.dumps(request)))
-    if "result" not in reply:
+    raw = xbmc.executeJSONRPC(json.dumps(request))
+    try:
+        reply = json.loads(raw)
+    except (ValueError, TypeError):
+        raise Problem(30018) from None
+    if not isinstance(reply, dict):
         raise Problem(30018)
-    return reply["result"]
+    if "error" in reply:
+        # Only a complete rejection for this request can clear the recovery entry.
+        error = reply["error"]
+        if ("result" not in reply and reply.get("jsonrpc") == request["jsonrpc"]
+                and type(reply.get("id")) is int and reply["id"] == request["id"]
+                and isinstance(error, dict) and type(error.get("code")) is int
+                and isinstance(error.get("message"), str) and error["message"].strip()):
+            raise RpcRejected(30018)
+        raise Problem(30018)
+    result = reply.get("result")
+    if method in ("VideoLibrary.SetMovieDetails", "VideoLibrary.SetSourceContent"):
+        if result != "OK":
+            raise Problem(30018)
+    elif not isinstance(result, dict):
+        raise Problem(30018)
+    elif method == "VideoLibrary.GetMovieDetails" and not isinstance(result.get("moviedetails"), dict):
+        raise Problem(30018)
+    return result
 
 
 def movie_count(prefix=None):
@@ -37,7 +62,7 @@ def movie_count(prefix=None):
 def existing(profile):
     if xbmc.getCondVisibility("Library.IsScanningVideo"):
         raise Problem(30020)
-    # Only request counts on a normal repeat sync, even for large libraries.
+    # Check source ownership before requesting individual viewer fields.
     count = movie_count(LIBRARY)
     if count and (not profile or movie_count(source(profile)) != count):
         raise Problem(30019)
@@ -80,6 +105,17 @@ def scan(profile):
         noupdate=True, refresh=True)
 
 
+def sync_summary(result, strings):
+    lines = [
+        strings(30079).format(result["new"], result["updated"]),
+        strings(30080).format(result["added"], result["removed"]),
+        strings(30081).format(result["watched"], result["requests"]),
+    ]
+    if result["skipped"]:
+        lines.append(strings(30068).format(result["skipped"]))
+    return "\n".join(lines)
+
+
 def status(store, directory, profile, strings):
     """Report Kodi's actual scoped count, including while its scan is running."""
     catalog = store.get("catalog", {})
@@ -105,6 +141,10 @@ def status(store, directory, profile, strings):
     ]
     if xbmc.getCondVisibility("Library.IsScanningVideo"):
         lines.append(strings(30040))
+    result = store.get("last_sync")
+    if result:
+        stamp = datetime.fromtimestamp(result["at"]).strftime("%Y-%m-%d %H:%M")
+        lines.extend(["", strings(30078).format(stamp), sync_summary(result, strings)])
     return "\n".join(lines)
 
 

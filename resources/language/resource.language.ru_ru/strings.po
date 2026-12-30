@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Soap4.me Movies 0.1.0\n"
+"Project-Id-Version: Soap4.me Movies 0.2.0\n"
 "Language: ru_RU\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -228,3 +228,51 @@ msgstr "Пропущено недоступных фильмов (HTTP 404) — 
 msgctxt "#30069"
 msgid "Session expired. Progress saved. Run sync again to sign in and resume."
 msgstr "Сессия истекла. Прогресс сохранён. Запустите синхронизацию снова, чтобы войти и продолжить."
+
+msgctxt "#30070"
+msgid "Import watched marks (Kodi may use today's date)"
+msgstr "Импортировать просмотры (Kodi может указать сегодняшнюю дату)"
+
+msgctxt "#30071"
+msgid "Create Soap4.me movie categories on sync"
+msgstr "Создавать категории фильмов Soap4.me при синхронизации"
+
+msgctxt "#30072"
+msgid "Remove Soap4.me categories and disable creation"
+msgstr "Удалить категории Soap4.me и отключить их создание"
+
+msgctxt "#30073"
+msgid "Could not update all Soap4.me categories. Check the Kodi profile and custom library menus."
+msgstr "Не удалось обновить все категории Soap4.me. Проверьте профиль Kodi и настройки меню медиатеки."
+
+msgctxt "#30074"
+msgid "Soap4.me categories disabled."
+msgstr "Категории Soap4.me отключены."
+
+msgctxt "#30075"
+msgid "Updating Soap4.me library marks"
+msgstr "Обновление отметок Soap4.me в медиатеке"
+
+msgctxt "#30076"
+msgid "Some library marks are still pending. Sync again after Kodi finishes scanning."
+msgstr "Часть отметок ещё не импортирована. Повторите синхронизацию после сканирования медиатеки Kodi."
+
+msgctxt "#30077"
+msgid "Soap4.me Movies — Sync results"
+msgstr "Soap4.me Movies — Результаты синхронизации"
+
+msgctxt "#30078"
+msgid "Last sync — {}"
+msgstr "Последняя синхронизация — {}"
+
+msgctxt "#30079"
+msgid "New movies in cache — {}    •    Updated — {}"
+msgstr "Кэш фильмов — новых {}    •    обновлено {}"
+
+msgctxt "#30080"
+msgid "Soap4.me Favorites    +{} / −{}"
+msgstr "Избранное Soap4.me    +{} / −{}"
+
+msgctxt "#30081"
+msgid "Watched imported — {}    •    API requests — {}"
+msgstr "Импорт просмотров — {}    •    Запросов к API — {}"

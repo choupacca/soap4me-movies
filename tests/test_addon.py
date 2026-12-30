@@ -28,7 +28,15 @@ class Item:
         self.setMimeType = Mock()
 
 
-kodi = SimpleNamespace(Player=object, Actor=str, LOGINFO=1)
+class ScanStub:
+    def waitForAbort(self, seconds):
+        return True
+
+    def abortRequested(self):
+        return False
+
+
+kodi = SimpleNamespace(Player=object, Monitor=ScanStub, Actor=str, LOGINFO=1)
 modules = dict(xbmc=kodi, xbmcaddon=Mock(), xbmcgui=Mock(ListItem=Item),
                xbmcplugin=Mock(), xbmcvfs=Mock())
 with patch.dict(sys.modules, modules):
@@ -65,8 +73,9 @@ class PluginTests(unittest.TestCase):
         main.xbmcaddon.Addon.return_value = self.addon
         self.addon.getLocalizedString.side_effect = str
         self.addon.getAddonInfo.side_effect = {
-            "id": "plugin.video.soap4.me.movies", "version": "0.1.0", "profile": directory.name
+            "id": "plugin.video.soap4.me.movies", "version": "0.2.0", "profile": directory.name
         }.get
+        self.addon.getSettingBool.return_value = False
         self.addon.getSettingInt.return_value = 0
         self.credentials = dict(login="private-login", password="private-password")
         self.addon.getSettingString.side_effect = self.credentials.get
@@ -135,8 +144,10 @@ class PluginTests(unittest.TestCase):
         elif method == "Settings.GetSettingValue":
             result = {"value": self.group}
         elif method == "VideoLibrary.GetMovieDetails":
-            result = {"moviedetails": self.records[0]}
-        elif method not in ("VideoLibrary.SetSourceContent", "VideoLibrary.SetMovieDetails"):
+            result = {"moviedetails": next(r for r in self.records if r["movieid"] == params["movieid"])}
+        elif method == "VideoLibrary.SetMovieDetails":
+            next(r for r in self.records if r["movieid"] == params["movieid"]).update(params)
+        elif method != "VideoLibrary.SetSourceContent":
             raise AssertionError(method)
         return json.dumps({"result": result})
 
@@ -218,12 +229,12 @@ class PluginTests(unittest.TestCase):
         ids = list(self.movies())
         self.assertEqual(ids, [str(m["id"]) for m in MOVIES])
         self.clock += 3599
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES, FAMILY)
         self.clock += 1
         self.run_url(ROOT + "sync/", FAMILY, list(reversed(MOVIES)), FAMILY)
         self.assertEqual(list(self.movies()), ids)
         self.assertEqual(self.calls[-1][1]["path"], self.path)
-        self.assertEqual(len(self.requests), 9)
+        self.assertEqual(len(self.requests), 11)
 
     def test_catalog_with_plot_and_empty_cast_reuses_playback(self):
         rows = [dict(m, actors=[], genres=[]) for m in MOVIES]
@@ -255,11 +266,11 @@ class PluginTests(unittest.TestCase):
         self.sync()
         self.addon.getSettingInt.return_value = 1
         self.records = [dict(movieid=42, title="Movie 1", file=self.url, uniqueid={"soap4me": "1"})]
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES, FAMILY)
         self.assertIn(("VideoLibrary.SetMovieDetails", dict(movieid=42, title="Фильм 1")), self.calls)
         self.records[0]["title"] = "Custom"
         self.calls.clear()
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES, FAMILY)
         self.assertNotIn("VideoLibrary.SetMovieDetails", dict(self.calls))
 
     def test_foreign_library_and_automatic_versions(self):
@@ -426,7 +437,7 @@ class PluginTests(unittest.TestCase):
         self.records = [dict(movieid=42, title="Movie 1", file=self.url, uniqueid={"soap4me": "2"})]
         self.addon.getSettingInt.return_value = 1
         self.calls.clear()
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES, FAMILY)
         self.error(30019)
         self.assertNotIn("VideoLibrary.SetMovieDetails", dict(self.calls))
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
@@ -462,7 +473,7 @@ class PluginTests(unittest.TestCase):
         self.credentials.update(login="alex+тест@example.invalid", password=" Пароль&=+% ")
         self.run_url(ROOT + "profile/", dict(LOGIN, ok="1"), FAMILY)
         req = self.requests[0]
-        self.assertEqual(req.get_header("User-agent"), "Kodi: plugin.video.soap4.me.movies v0.1.0")
+        self.assertEqual(req.get_header("User-agent"), "Kodi: plugin.video.soap4.me.movies v0.2.0")
         self.assertEqual(req.get_header("Content-type"), "application/x-www-form-urlencoded")
         self.assertEqual(parse_qs(req.data.decode()), {k: [v] for k, v in self.credentials.items()})
         self.assertNotIn("Пароль", str(kodi.log.call_args_list))
@@ -566,7 +577,7 @@ class PluginTests(unittest.TestCase):
             30034: "size {:.2f}", 30035: "updated {}", 30040: "scanning"
         }.get(n, str(n))
         self.run_url(ROOT + "status/")
-        text = self.dialog.ok.call_args.args[1]
+        text = self.dialog.textviewer.call_args.args[1]
         stamp = datetime.fromtimestamp(self.clock - 120).strftime("%Y-%m-%d %H:%M")
         size = (self.directory / "movies.db").stat().st_size / (1024 * 1024)
         self.assertEqual(text.splitlines(), ["profile Viewer", "catalog 20    •    Kodi 4",
@@ -578,15 +589,15 @@ class PluginTests(unittest.TestCase):
 
     def test_status_is_offline_before_login_and_handles_rpc_error(self):
         self.run_url(ROOT + "status/")
-        self.assertTrue(self.dialog.ok.called)
+        self.assertTrue(self.dialog.textviewer.called)
         self.assertEqual(self.requests, [])
         self.assertEqual(self.calls, [])
-        self.dialog.ok.reset_mock()
+        self.dialog.textviewer.reset_mock()
         self.select()
         kodi.executeJSONRPC = Mock(return_value='{"error":{"code":-32601}}')
         self.addon.getLocalizedString.side_effect = lambda n: "{}" if n == 30033 else str(n)
         self.run_url(ROOT + "status/")
-        self.assertIn("30039", self.dialog.ok.call_args.args[1])
+        self.assertIn("30039", self.dialog.textviewer.call_args.args[1])
         self.assertEqual(len(self.requests), 2)
         self.credentials["login"] = "other"
         self.run_url(ROOT + "status/")
@@ -670,16 +681,18 @@ class PluginTests(unittest.TestCase):
         main.xbmcplugin.endOfDirectory.assert_called_once_with(91, succeeded=False, cacheToDisc=False)
         self.assertEqual(len(self.requests), 5)
 
-    def test_repeat_sync_uses_counts_instead_of_loading_all_kodi_metadata(self):
+    def test_repeat_sync_refreshes_only_required_kodi_fields(self):
         self.sync()
         self.records = [dict(file=self.path + "?id=" + str(i)) for i in range(1, 21)]
         self.calls.clear()
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES, FAMILY)
         for method, params in self.calls:
             if method == "VideoLibrary.GetMovies":
-                self.assertEqual(params["limits"], {"end": 1})
-                self.assertNotIn("properties", params)
-        self.assertIn("sync queued=20 existing=20 api_requests=1", str(kodi.log.call_args_list))
+                if "properties" in params:
+                    self.assertEqual(params["properties"], main.viewer.FIELDS)
+                else:
+                    self.assertEqual(params["limits"], {"end": 1})
+        self.assertIn("sync queued=20 existing=20 api_requests=3", str(kodi.log.call_args_list))
 
     def test_upgrade_allows_playback_before_first_full_sync(self):
         self.select()
@@ -707,6 +720,9 @@ class PluginTests(unittest.TestCase):
     def import_setup(self):
         self.select()
         self.path = library.source(self.state("profile"))
+        self.addon.getLocalizedString.side_effect = lambda key: {
+            30064: "Downloading {}", 30065: "{} of {}"
+        }.get(key, str(key))
         self.progress = Mock()
         main.xbmcgui.DialogProgress.return_value = self.progress
         self.progress.iscanceled.return_value = False
@@ -752,13 +768,13 @@ class PluginTests(unittest.TestCase):
         card.tag.setUniqueID.assert_any_call("tt0001234", "imdb", False)
         card.tag.setUniqueID.assert_any_call("003", "kinopoisk", False)
         card.tag.setUniqueID.assert_called_with("1", "soap4me", True)
-        self.run_url(ROOT + "sync/", FAMILY)
-        self.assertEqual(len(self.requests), 10)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY)
+        self.assertEqual(len(self.requests), 12)
         self.assertEqual(self.calls[-1][0], "VideoLibrary.SetSourceContent")
         self.clock += 3600
         self.run_url(ROOT + "sync/", FAMILY, self.rows[1:] + [{"id": 4, "title": "New"}], FAMILY,
                      {"id": 4, "actors": [], "description": None}, FAMILY)
-        self.assertEqual(len(self.requests), 15)
+        self.assertEqual(len(self.requests), 17)
         self.assertTrue(self.requests[-2].full_url.endswith("/description/4/"))
         self.assertEqual(set(self.movies()), {"1", "2", "3", "4"})
         self.assertEqual(self.movies()["2"]["poster"], "https://images.invalid/2.jpg")
@@ -768,6 +784,24 @@ class PluginTests(unittest.TestCase):
         kodi.Monitor.return_value.waitForAbort.return_value = True
         self.run_url(self.path + "?id=1", FAMILY, dict(DETAIL, stream_url=STREAM + "-fresh"))
         self.assertEqual(main.xbmcplugin.setResolvedUrl.call_args.args[2].path, STREAM + "-fresh")
+
+    def test_detail_progress_excludes_catalog_only_changes(self):
+        self.import_setup()
+        old = [dict(film(n), liked=False) for n in range(4, 47)]
+        self.run_url(ROOT + "sync/", FAMILY, old, FAMILY)
+        self.progress.create.assert_not_called()
+        refreshed = [dict(row, imdb_votes=13) for row in old]
+        self.requests.clear()
+        self.run_url(ROOT + "sync/", FAMILY, refreshed + self.rows, FAMILY, *self.details, FAMILY)
+        self.progress.create.assert_called_once_with(main.NAME, "Downloading 3")
+        self.assertEqual([call.args for call in self.progress.update.call_args_list],
+                         [(33, "1 of 3"), (66, "2 of 3"), (100, "3 of 3")])
+        self.assertEqual([r.full_url.split("/")[-2] for r in self.requests],
+                         ["family", "movies", "family", "1", "2", "3", "family"])
+        self.assertEqual(len(self.movies()), 46)
+        self.assertEqual(self.movies()["4"]["imdb"][1], 13)
+        self.assertEqual(self.state("last_sync"), dict(at=self.clock, new=3, updated=43,
+                         added=0, removed=0, watched=0, skipped=0, requests=7))
 
     def test_cancelled_detail_import_resumes_after_expiry_and_reorder(self):
         self.import_setup()
@@ -782,8 +816,10 @@ class PluginTests(unittest.TestCase):
         self.run_url(self.path)
         main.xbmcplugin.addDirectoryItem.assert_not_called()
         self.progress.iscanceled.side_effect = None
+        self.progress.update.reset_mock()
         self.clock += 3600
         self.run_url(ROOT + "sync/", FAMILY, [self.rows[2], self.rows[0]], FAMILY, self.details[2], FAMILY)
+        self.progress.update.assert_called_once_with(100, "1 of 1")
         self.assertEqual(set(self.movies()), {"1", "3"})
         self.assertEqual(len(self.requests), 11)
         self.assertTrue(self.requests[-2].full_url.endswith("/description/3/"))
@@ -801,12 +837,12 @@ class PluginTests(unittest.TestCase):
                                ({"id": 3, "actors": []}, 30016), ({"id": 2}, 30016),
                                ({"actors": []}, 30016), ({"id": 2, "actors": {}}, 30016),
                                ((401, {}, {}), 30012)]:
-            self.run_url(ROOT + "sync/", FAMILY, response)
+            self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, response)
             self.error(code)
             self.assertTrue(self.requests[-1].full_url.endswith("/description/2/"))
             self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
         self.assertFalse(self.state("session"))
-        self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:], FAMILY)
+        self.run_url(ROOT + "sync/", LOGIN, FAMILY, self.rows, FAMILY, *self.details[1:], FAMILY)
         self.assertEqual(len(self.movies()), 3)
         self.assertEqual(self.calls[-1][0], "VideoLibrary.SetSourceContent")
 
@@ -814,9 +850,12 @@ class PluginTests(unittest.TestCase):
         self.import_setup()
         self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[0],
                      (404, {}, {}), self.details[2], FAMILY)
-        self.error(30068)
+        self.assertIn("30068", self.dialog.ok.call_args.args[1])
+        self.assertEqual(self.state("last_sync")["skipped"], 1)
+        self.assertEqual(self.state("last_sync")["new"], 2)
+        self.assertEqual([call.args[0] for call in self.progress.update.call_args_list], [33, 66, 100])
         self.assertEqual(set(self.movies()), {"1", "3"})
-        self.run_url(ROOT + "sync/", FAMILY, self.details[1], FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[1], FAMILY)
         self.assertEqual(len(self.movies()), 3)
         self.assertTrue(self.requests[-2].full_url.endswith("/description/2/"))
 
@@ -832,7 +871,7 @@ class PluginTests(unittest.TestCase):
         self.error(30069)
         self.assertEqual(len(self.requests), 6)
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
-        self.run_url(ROOT + "sync/", LOGIN, FAMILY, *self.details[1:], FAMILY)
+        self.run_url(ROOT + "sync/", LOGIN, FAMILY, self.rows, FAMILY, *self.details[1:], FAMILY)
         self.assertEqual(len(self.movies()), 3)
         self.assertEqual(self.requests[6].full_url, api.BASE + "/auth/")
 
@@ -853,20 +892,20 @@ class PluginTests(unittest.TestCase):
                     self.clock += seconds
                     return False
                 kodi.Monitor.return_value.waitForAbort.side_effect = tick
-                replies = [FAMILY] if self.state("catalog") else [FAMILY, self.rows, FAMILY]
+                replies = [FAMILY, self.rows, FAMILY]
                 self.run_url(ROOT + "sync/", *replies)
                 self.dialog.ok.assert_called_with(main.NAME, messages[30069])
                 self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
 
-    def test_interruption_after_last_download_needs_only_a_profile_check(self):
+    def test_interruption_after_last_download_refreshes_without_new_details(self):
         self.import_setup()
         self.progress.iscanceled.side_effect = [False, False, True]
         self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY, self.details[0])
         self.error(30066)
         self.assertFalse(self.movies())
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY)
         self.assertEqual(len(self.movies()), 1)
-        self.assertEqual(len(self.requests), 7)
+        self.assertEqual(len(self.requests), 9)
 
     def test_profile_verification_during_long_import_and_profile_reset(self):
         self.import_setup()
@@ -898,7 +937,7 @@ class PluginTests(unittest.TestCase):
         self.run_url(ROOT + "sync/", TimeoutError())
         self.error(30014)
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
-        self.run_url(ROOT + "sync/", FAMILY, self.details[2], FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[2], FAMILY)
         self.assertEqual(len(self.movies()), 3)
 
     def test_set_poster_uses_first_release_and_skips_existing_or_mixed_sets(self):
@@ -933,7 +972,7 @@ class PluginTests(unittest.TestCase):
         with storage(self.directory) as db:
             self.assertEqual(db.pending(), ["1"])
             self.assertNotIn("Other viewer", str(db.db.execute("SELECT * FROM incoming").fetchall()))
-        self.run_url(ROOT + "sync/", FAMILY, self.details[0], FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY, self.details[0], FAMILY)
         card = self.movies()["1"]
         self.assertEqual(card["title"], "Film 1")
         self.assertEqual(card["plot"], "English 1")
@@ -954,7 +993,7 @@ class PluginTests(unittest.TestCase):
         self.assertFalse(self.movies())
         with storage(self.directory) as db:
             self.assertEqual(db.pending(), ["2", "3", "4"])
-        self.run_url(ROOT + "sync/", FAMILY, *self.details[1:], dict(self.details[2], id=4), FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows + [dict(self.rows[2], id=4)], FAMILY, *self.details[1:], dict(self.details[2], id=4), FAMILY)
         self.assertEqual([r.full_url.split("/")[-2] for r in self.requests[-5:]],
                          ["family", "2", "3", "4", "family"])
         self.assertEqual(self.movies()["2"]["plot"], "English 2")
@@ -967,7 +1006,7 @@ class PluginTests(unittest.TestCase):
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
         self.run_url(ROOT + "sync/", TimeoutError())
         self.assertFalse(self.movies())
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY)
         self.assertEqual(self.movies()["1"]["plot"], "English 1")
         self.assertEqual(sum("/description/" in r.full_url for r in self.requests), 1)
 
@@ -987,7 +1026,7 @@ class PluginTests(unittest.TestCase):
         self.run_url(self.path + "?id=2&kodi_action=check_exists")
         self.assertFalse(main.xbmcplugin.setResolvedUrl.call_args.args[1])
         self.progress.iscanceled.return_value = False
-        self.run_url(ROOT + "sync/", FAMILY, self.details[2], FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), title="Updated"), film(2), self.rows[2]], FAMILY, self.details[2], FAMILY)
         self.assertEqual(set(self.movies()), {"1", "2", "3"})
         self.assertEqual(self.movies()["1"]["title"], "Updated")
 
@@ -1037,7 +1076,7 @@ class PluginTests(unittest.TestCase):
         self.assertFalse(self.movies())
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
         monitor.abortRequested.return_value = False
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY)
         self.assertEqual(self.movies()["1"]["plot"], "English 1")
 
     def test_shutdown_after_publication_stops_scan_request(self):
@@ -1098,19 +1137,19 @@ class PluginTests(unittest.TestCase):
         self.progress.iscanceled.side_effect = [False, False, True]
         self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY, self.details[0])
         self.error(30066)
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY)
         self.assertEqual(set(self.movies()), {"1"})
         self.assertEqual(self.movies()["1"]["plot"], "English 1")
-        self.assertEqual(len(self.requests), 7)
+        self.assertEqual(len(self.requests), 9)
 
-    def test_upgrade_without_unfinished_import_keeps_fresh_catalog(self):
+    def test_upgrade_without_unfinished_import_refreshes_only_catalog(self):
         self.sync()
         with storage(self.directory, write=True) as db:
             db.db.execute("PRAGMA user_version=0")
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES, FAMILY)
         self.assertEqual(self.calls[-1][1]["path"], self.path)
         self.assertEqual(len(self.movies()), len(MOVIES))
-        self.assertEqual(len(self.requests), 6)
+        self.assertEqual(len(self.requests), 8)
 
     def test_catalog_profile_change_prevents_staging_and_forces_fresh_fetch(self):
         self.import_setup()
@@ -1150,9 +1189,9 @@ class PluginTests(unittest.TestCase):
         self.assertFalse(self.movies())
         self.assertNotIn("VideoLibrary.SetSourceContent", dict(self.calls))
         monitor.abortRequested.side_effect = None
-        self.run_url(ROOT + "sync/", FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, self.rows[:1], FAMILY)
         self.assertEqual(len(self.movies()), 1)
-        self.assertEqual(len(self.requests), 8)
+        self.assertEqual(len(self.requests), 10)
 
     def test_profile_change_seen_in_picker_discards_unconfirmed_download(self):
         self.import_setup()
@@ -1164,3 +1203,464 @@ class PluginTests(unittest.TestCase):
         self.assertFalse(self.state("verified"))
         with storage(self.directory) as db:
             self.assertEqual(db.pending(), ["1"])
+
+    def local_record(self, n=1, **overrides):
+        record = dict(movieid=n + 100, file=self.path + "?id=" + str(n),
+                      uniqueid={"soap4me": str(n)}, title=f"Movie {n}",
+                      tag=["My tag"], playcount=0, resume={"position": 0.0})
+        return {**record, **overrides}
+
+    def updates(self):
+        return [args for method, args in self.calls if method == "VideoLibrary.SetMovieDetails"]
+
+    def test_summary_combines_both_passes_and_reuses_localized_counts_in_status(self):
+        self.sync([dict(film(1), liked=False)])
+        self.records = [self.local_record()]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.addon.getLocalizedString.side_effect = lambda n: {
+            30077: "Results", 30078: "Last sync {}", 30079: "new {} updated {}",
+            30080: "+{} -{}", 30081: "watched {} requests {}"
+        }.get(n, str(n))
+        def finished():
+            self.records.append(self.local_record(2, resume={"position": 123}))
+            return True
+        with patch.object(main.viewer.ScanMonitor, "wait", side_effect=finished):
+            self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        lines = "new 1 updated 0\n+2 -0\nwatched 1 requests 3"
+        self.dialog.ok.assert_called_with("Results", lines)
+        self.run_url(ROOT + "status/")
+        status = self.dialog.textviewer.call_args.args[1]
+        self.assertIn("Last sync ", status)
+        self.assertTrue(status.endswith(lines))
+        self.assertEqual(len(self.requests), 8)
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False), film(2)], FAMILY)
+        self.dialog.ok.assert_called_with("Results", "new 0 updated 0\n+0 -1\nwatched 0 requests 3")
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False), film(2)], FAMILY)
+        self.dialog.ok.assert_called_with("Results", "new 0 updated 0\n+0 -0\nwatched 0 requests 3")
+
+    def test_summary_counts_only_successful_changes_and_includes_login(self):
+        self.import_setup()
+        self.records = [self.local_record(tag=[main.viewer.TAG]), self.local_record(2)]
+        with storage(self.directory, write=True) as db:
+            db.put("session", None)
+        self.run_url(ROOT + "sync/", LOGIN, FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual(self.state("last_sync"), dict(at=self.clock, new=2, updated=0,
+                         added=1, removed=0, watched=0, skipped=0, requests=4))
+        self.run_url(ROOT + "sync/", FAMILY, [dict(row, liked=False) for row in MOVIES[:2]], FAMILY)
+        self.assertEqual(self.state("last_sync")["removed"], 1)
+        self.assertIn(main.viewer.TAG, self.records[0]["tag"])
+
+    def test_failed_cancelled_or_stale_sync_preserves_summary_and_profile_reset_clears_it(self):
+        self.import_setup()
+        row = dict(film(1), liked=False)
+        self.run_url(ROOT + "sync/", FAMILY, [row], FAMILY)
+        previous = self.state("last_sync")
+        self.assertEqual(previous["new"], 1)
+        self.clock += 60
+        self.run_url(ROOT + "sync/", TimeoutError())
+        self.assertEqual(self.state("last_sync"), previous)
+        self.progress.iscanceled.return_value = True
+        self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY)
+        self.error(30066)
+        self.assertEqual(self.state("last_sync"), previous)
+        with patch.object(main.viewer.ScanMonitor, "wait", return_value=False):
+            self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertEqual(self.state("last_sync"), previous)
+        self.dialog.select.return_value = 1
+        self.run_url(ROOT + "profile/", SELECTED)
+        self.assertIsNone(self.state("last_sync"))
+
+    def test_existing_movies_one_way_import_and_immediate_refresh(self):
+        self.sync(MOVIES[:3])
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.records = [self.local_record(), self.local_record(2, playcount=4),
+                        self.local_record(3, resume={"position": 120.5})]
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:3], FAMILY)
+        tag = ["My tag", "Soap4.me Favorites"]
+        self.assertEqual(self.updates(), [dict(movieid=101, playcount=1, tag=tag),
+                                          dict(movieid=102, tag=tag), dict(movieid=103, tag=tag)])
+        self.assertEqual([r.full_url.split("/")[-2] for r in self.requests[-3:]],
+                         ["family", "movies", "family"])
+        self.assertEqual(len([r for r in self.requests if r.get_method() == "POST"]), 1)
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:3], FAMILY)
+        self.assertFalse(self.updates())
+        self.assertNotIn("VideoLibrary.GetMovieDetails", dict(self.calls))
+        self.assertEqual(self.records[2]["resume"], {"position": 120.5})
+        self.assertEqual(self.records[1]["playcount"], 4)
+
+    def test_local_unwatch_survives_until_new_remote_watch_and_unlike_keeps_tags(self):
+        self.sync([film(1)])
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.records = [self.local_record()]
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.records[0]["playcount"] = 0
+        self.records[0]["tag"].append("Handmade")
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertFalse(self.updates())
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), watched=False, liked="0")], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=["My tag", "Handmade"])])
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), watched="1", liked=0)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, playcount=1)])
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), watched=False, liked=False)], FAMILY)
+        self.assertFalse(self.updates())
+        self.assertEqual(self.records[0]["playcount"], 1)
+
+    def test_watch_import_opt_in_and_preexisting_tag_is_preserved(self):
+        self.sync([film(1)])
+        self.records = [self.local_record(tag=[main.viewer.TAG])]
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertFalse(self.updates())
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, playcount=1)])
+
+    def test_unknown_flags_stale_data_and_wrong_profile_do_not_reconcile(self):
+        self.sync([film(1)])
+        self.records = [self.local_record()]
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        before = self.state("viewer_marks")
+        self.calls.clear()
+        for bad in (None, "no", 2, [], {}):
+            self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=bad, watched=bad)], FAMILY)
+        self.run_url(ROOT + "sync/", TimeoutError())
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], SELECTED)
+        self.assertFalse(self.updates())
+        self.assertEqual(self.state("viewer_marks"), before)
+        self.records.clear()
+        self.dialog.select.return_value = 1
+        self.run_url(ROOT + "profile/", SELECTED)
+        self.assertFalse(self.state("viewer_marks"))
+
+    def test_recheck_movie_identity_tags_and_progress_before_writing(self):
+        self.sync(MOVIES[:3])
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.records = [self.local_record(), self.local_record(2), self.local_record(3)]
+        def altered(raw):
+            req = json.loads(raw)
+            if req["method"] == "VideoLibrary.GetMovieDetails":
+                self.records[0].update(file="file:///foreign.mkv")
+                self.records[1].update(uniqueid={"soap4me": "456"})
+                self.records[2].update(tag=["Changed"], resume={"position": 900})
+            return self.rpc(raw)
+        kodi.executeJSONRPC = altered
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:3], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=103, tag=["Changed", main.viewer.TAG])])
+        self.assertEqual(set(self.state("viewer_marks")), {"3"})
+
+    def test_bad_json_after_success_keeps_tag_ownership_and_manual_unwatch(self):
+        self.sync(MOVIES[:2])
+        self.records = [self.local_record(), self.local_record(2)]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def broken(raw):
+            req = json.loads(raw)
+            if req["method"] == "VideoLibrary.GetMovieDetails" and req["params"]["movieid"] == 102:
+                return "{"
+            return self.rpc(raw)
+
+        kodi.executeJSONRPC = broken
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.error(30018)
+        self.assertEqual(self.records[0]["playcount"], 1)
+        self.records[0]["playcount"] = 0
+        kodi.executeJSONRPC = self.rpc
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual([r["playcount"] for r in self.records], [0, 1])
+        self.run_url(ROOT + "sync/", FAMILY, [dict(r, liked=False) for r in MOVIES[:2]], FAMILY)
+        self.assertEqual([r["tag"] for r in self.records], [["My tag"], ["My tag"]])
+
+    def test_process_exit_inside_kodi_write_preserves_tag_and_manual_unwatch(self):
+        import subprocess
+
+        self.sync(MOVIES[:2])
+        # Persist only the simulated Kodi record. The child exits before the RPC returns.
+        child = """
+import json, os, sys
+from pathlib import Path
+sys.path[:0] = sys.argv[1:3]
+import test_addon as fx
+case = fx.PluginTests()
+case.setUp()
+case.directory = Path(sys.argv[3])
+fx.main.xbmcvfs.translatePath.return_value = str(case.directory)
+case.path = fx.library.source(case.state('profile'))
+case.records = [case.local_record(), case.local_record(2)]
+case.addon.getSettingBool.side_effect = lambda key: key == 'watched'
+def stop(raw):
+    answer = case.rpc(raw)
+    if json.loads(raw)['method'] == 'VideoLibrary.SetMovieDetails':
+        (case.directory / 'kodi.json').write_text(json.dumps(case.records))
+        os._exit(99)
+    return answer
+fx.kodi.executeJSONRPC = stop
+case.run_url(fx.ROOT + 'sync/', fx.FAMILY, fx.MOVIES[:2], fx.FAMILY)
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", child, str(Path(main.__file__).parent),
+                                 str(Path(__file__).parent), str(self.directory)], timeout=20)
+        self.assertEqual(result.returncode, 99)
+        self.records = json.loads((self.directory / "kodi.json").read_text())
+        self.assertEqual(self.records[0]["playcount"], 1)
+        self.assertIn(main.viewer.TAG, self.records[0]["tag"])
+        self.records[0]["playcount"] = 0
+        self.addon.getSettingBool.side_effect = lambda key: key == "watched"
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual([r["playcount"] for r in self.records], [0, 1])
+        self.run_url(ROOT + "sync/", FAMILY, [dict(r, liked=False) for r in MOVIES[:2]], FAMILY)
+        self.assertEqual([r["tag"] for r in self.records], [["My tag"], ["My tag"]])
+
+    def test_lost_watch_reply_preserves_preexisting_tag_and_manual_unwatch(self):
+        self.sync([film(1)])
+        self.records = [self.local_record(tag=[main.viewer.TAG])]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def lost_reply(raw):
+            answer = self.rpc(raw)
+            return "{" if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails" else answer
+
+        kodi.executeJSONRPC = lost_reply
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30018)
+        self.assertEqual(self.updates(), [dict(movieid=101, playcount=1)])
+        self.records[0]["playcount"] = 0
+        kodi.executeJSONRPC = self.rpc
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertFalse(self.updates())
+        with storage(self.directory) as db:
+            self.assertFalse(db.viewer_writes())
+
+    def test_pending_writes_do_not_follow_replaced_ids_or_profile_resets(self):
+        self.sync(MOVIES[:2])
+        with storage(self.directory, write=True) as db:
+            for mid in ("1", "2"):
+                db.start_viewer_write(mid, 100 + int(mid), {"tag": [], "playcount": 1})
+        self.records = [self.local_record(movieid=201, tag=[main.viewer.TAG])]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=201, playcount=1)])
+        with storage(self.directory, write=True) as db:
+            self.assertEqual(set(db.viewer_writes()), {"2"})
+            db.reset_catalog()
+            self.assertFalse(db.viewer_writes())
+
+    def test_empty_rpc_error_after_write_keeps_tag_ownership_and_manual_unwatch(self):
+        self.sync([film(1)])
+        self.records = [self.local_record()]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def damaged(raw):
+            answer = self.rpc(raw)
+            if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails":
+                return json.dumps({"jsonrpc": "2.0", "id": 1, "error": {}})
+            return answer
+
+        kodi.executeJSONRPC = damaged
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30018)
+        self.assertEqual(self.records[0]["playcount"], 1)
+        self.assertIn(main.viewer.TAG, self.records[0]["tag"])
+        self.records[0]["playcount"] = 0
+        kodi.executeJSONRPC = self.rpc
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=["My tag"])])
+        self.assertEqual(self.records[0]["playcount"], 0)
+        self.assertEqual(self.state("last_sync")["requests"], 3)
+        with storage(self.directory) as db:
+            self.assertFalse(db.viewer_writes())
+
+    def test_malformed_or_mismatched_errors_are_not_confirmed_rejections(self):
+        error = {"code": -32602, "message": "Invalid params"}
+        response = {"jsonrpc": "2.0", "id": 1, "error": error}
+        for change in ({"error": {"code": -32602}}, {"error": {"message": "Invalid params"}},
+                       {"error": dict(error, code=True)}, {"error": dict(error, code="-32602")},
+                       {"error": dict(error, message=1)}, {"error": dict(error, message=" ")},
+                       {"id": 2}, {"id": True}, {"jsonrpc": "1.0"}, {"result": "OK"}):
+            with self.subTest(change=change):
+                kodi.executeJSONRPC = Mock(return_value=json.dumps({**response, **change}))
+                with self.assertRaises(library.Problem) as exc:
+                    library.rpc("VideoLibrary.SetMovieDetails", movieid=101, playcount=1)
+                self.assertNotIsInstance(exc.exception, library.RpcRejected)
+                self.assertEqual(exc.exception.args, (30018,))
+
+    def test_explicit_rejection_retries_watch_on_next_manual_sync(self):
+        self.sync([film(1)])
+        self.records = [self.local_record()]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+
+        def reject(raw):
+            if json.loads(raw)["method"] == "VideoLibrary.SetMovieDetails":
+                return json.dumps({"jsonrpc": "2.0", "id": 1,
+                                   "error": {"code": -32602, "message": "Invalid params", "data": {}}})
+            return self.rpc(raw)
+
+        kodi.executeJSONRPC = reject
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30018)
+        kodi.executeJSONRPC = self.rpc
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=["My tag", main.viewer.TAG], playcount=1)])
+
+    def test_partial_scan_keeps_successes_and_previous_summary_until_manual_retry(self):
+        self.sync([dict(film(1), liked=False)])
+        old = self.state("last_sync")
+        self.assertIsNotNone(old)
+        self.records = [self.local_record()]
+        rows = [dict(film(1), liked=False), film(2), film(3)]
+        self.clock += 60
+        self.dialog.ok.reset_mock()
+
+        def partial():
+            self.records.append(self.local_record(2))
+            return True
+
+        with patch.object(main.viewer.ScanMonitor, "wait", side_effect=partial):
+            self.run_url(ROOT + "sync/", FAMILY, rows, FAMILY)
+        self.assertIn(main.viewer.TAG, self.records[1]["tag"])
+        self.assertEqual(self.state("last_sync"), old)
+        self.dialog.ok.assert_not_called()
+        self.dialog.notification.assert_called_with(main.NAME, "30076")
+        self.assertEqual(len(self.requests), 8)
+        self.assertEqual(set(self.state("viewer_marks")), {"1", "2"})
+        self.records.append(self.local_record(3))
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, rows, FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=103, tag=["My tag", main.viewer.TAG])])
+        self.assertEqual(self.state("last_sync")["added"], 1)
+        self.assertEqual(len(self.requests), 11)
+
+    def test_post_scan_applies_new_ids_without_lock_or_http(self):
+        self.import_setup()
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        def finished():
+            with storage(self.directory, write=True) as db:
+                self.assertEqual(db.count(), 2)
+            self.records = [self.local_record(), self.local_record(2)]
+            return True
+        with patch.object(main.viewer.ScanMonitor, "wait", side_effect=finished):
+            self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual(len(self.updates()), 2)
+        self.assertEqual(self.state("last_sync"), dict(at=self.clock, new=2, updated=0,
+                         added=2, removed=0, watched=2, skipped=0, requests=3))
+        self.assertEqual(len(self.requests), 5)
+        self.assertTrue(all(rec["playcount"] == 1 for rec in self.records))
+        self.assertFalse(any("liked" in m or "watched" in m for m in self.movies().values()))
+        self.assertFalse(any(method.startswith("Favourites") for method, _ in self.calls))
+
+    def test_late_scan_callback_cannot_apply_superseded_sync(self):
+        self.import_setup()
+        def finished():
+            with storage(self.directory, write=True) as db:
+                db.put("sync_id", "newer")
+            self.records = [self.local_record()]
+            return True
+        with patch.object(main.viewer.ScanMonitor, "wait", side_effect=finished):
+            self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertFalse(self.updates())
+        self.assertIsNone(self.state("last_sync"))
+        self.dialog.ok.assert_not_called()
+
+    def test_video_scan_observer_ignores_music_and_exits_on_abort(self):
+        monitor = main.viewer.ScanMonitor()
+        monitor.onScanFinished("music")
+        self.assertFalse(monitor.finished)
+        self.assertFalse(monitor.wait())
+        monitor.onScanStarted("video")
+        monitor.onScanFinished("video")
+        self.assertTrue(monitor.wait())
+
+    def test_failed_local_write_can_be_retried_without_repeating_acknowledged_marks(self):
+        self.sync(MOVIES[:2])
+        self.records = [self.local_record(), self.local_record(2)]
+        def fail_second(raw):
+            req = json.loads(raw)
+            if req["method"] == "VideoLibrary.SetMovieDetails" and req["params"]["movieid"] == 102:
+                return json.dumps({"jsonrpc": "2.0", "id": 1,
+                                   "error": {"code": -32602, "message": "Invalid params"}})
+            return self.rpc(raw)
+        kodi.executeJSONRPC = fail_second
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.error(30018)
+        self.assertEqual(set(self.state("viewer_marks")), {"1"})
+        self.assertIsNone(self.state("last_sync"))
+        kodi.executeJSONRPC = self.rpc
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=102, tag=["My tag", main.viewer.TAG])])
+
+    def test_sync_installs_and_removes_categories_without_network_on_removal(self):
+        import xml.etree.ElementTree as ET
+        self.import_setup()
+        self.addon.getSettingBool.side_effect = lambda name: name == "categories"
+        profile = self.directory / "profile"
+        paths = {"special://profile/": str(profile), "special://database/": str(profile / "Database")}
+        video = profile / "library" / "video"
+        vfs = Mock()
+        vfs.translatePath.side_effect = lambda key: paths.get(key, str(self.directory))
+        stock = (["movies", "tvshows", "musicvideos"], ["files.xml", "addons.xml", "playlists.xml"])
+        vfs.listdir.side_effect = lambda path: stock if path == main.nodes.STOCK else ([], ["index.xml"])
+        vfs.File.return_value.readBytes.return_value = b"<node/>"
+        with patch.object(main.nodes, "xbmcvfs", vfs):
+            self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+            self.assertTrue((video / "tvshows/index.xml").exists())
+            path = video / "movies/soap4me-watchlist.xml"
+            before = path.stat().st_mtime_ns
+            xml = ET.parse(path)
+            self.assertEqual(xml.findtext("label"), "Soap4.me Watchlist")
+            self.assertEqual([(r.get("field"), r.findtext("value")) for r in xml.findall("rule")],
+                             [("path", library.LIBRARY), ("tag", main.viewer.TAG), ("playcount", "0")])
+            self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+            self.assertEqual(path.stat().st_mtime_ns, before)
+            favorites = video / "movies/soap4me-favorites.xml"
+            self.assertEqual(len(ET.parse(favorites).findall("rule")), 2)
+            favorites.write_text("Edited")
+            self.run_url(ROOT + "remove-nodes/")
+            self.addon.setSettingBool.assert_called_once_with("categories", False)
+            self.assertFalse(path.exists())
+            self.assertEqual(favorites.read_text(), "Edited")
+            self.assertTrue((video / "files.xml").exists())
+            self.assertEqual(len(self.requests), 8)
+            self.error(30073)
+
+    def test_incomplete_stock_copy_and_shared_profile_leave_no_partial_menu(self):
+        profile = self.directory / "profile"
+        vfs = Mock()
+        vfs.translatePath.side_effect = [str(profile), str(profile / "Database")]
+        vfs.listdir.return_value = ([], ["index.xml"])
+        vfs.File.return_value.readBytes.return_value = b"<node/>"
+        with patch.object(main.nodes, "xbmcvfs", vfs):
+            with self.assertRaises(OSError):
+                main.nodes.update(True)
+            self.assertFalse((profile / "library/video").exists())
+            vfs.translatePath.side_effect = [str(profile), str(self.directory / "Database")]
+            with self.assertRaises(OSError):
+                main.nodes.update(True)
+            self.assertFalse((profile / "library/video").exists())
+
+    def test_unknown_progress_does_not_consume_watched_mark(self):
+        self.sync([film(1)])
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.records = [self.local_record(resume={}, tag=[])]
+        self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=[main.viewer.TAG])])
+        self.records[0]["resume"] = {"position": 0}
+        self.calls.clear()
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=0)], FAMILY)
+        self.assertEqual(self.updates(), [dict(movieid=101, tag=[], playcount=1)])
+
+    def test_login_change_during_catalog_fetch_stops_viewer_import(self):
+        self.sync([film(1)])
+        self.records = [self.local_record()]
+        def change_login(handler, req):
+            if req.full_url.endswith("/movies/"):
+                self.credentials["login"] = "other"
+            return self.http(req)
+        with patch.object(HTTPSHandler, "https_open", change_login):
+            self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.error(30017)
+        self.assertFalse(self.updates())

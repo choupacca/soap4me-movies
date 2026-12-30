@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Soap4.me Movies 0.1.0\n"
+"Project-Id-Version: Soap4.me Movies 0.2.0\n"
 "Language: en_GB\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -227,4 +227,52 @@ msgstr ""
 
 msgctxt "#30069"
 msgid "Session expired. Progress saved. Run sync again to sign in and resume."
+msgstr ""
+
+msgctxt "#30070"
+msgid "Import watched marks (Kodi may use today's date)"
+msgstr ""
+
+msgctxt "#30071"
+msgid "Create Soap4.me movie categories on sync"
+msgstr ""
+
+msgctxt "#30072"
+msgid "Remove Soap4.me categories and disable creation"
+msgstr ""
+
+msgctxt "#30073"
+msgid "Could not update all Soap4.me categories. Check the Kodi profile and custom library menus."
+msgstr ""
+
+msgctxt "#30074"
+msgid "Soap4.me categories disabled."
+msgstr ""
+
+msgctxt "#30075"
+msgid "Updating Soap4.me library marks"
+msgstr ""
+
+msgctxt "#30076"
+msgid "Some library marks are still pending. Sync again after Kodi finishes scanning."
+msgstr ""
+
+msgctxt "#30077"
+msgid "Soap4.me Movies — Sync results"
+msgstr ""
+
+msgctxt "#30078"
+msgid "Last sync — {}"
+msgstr ""
+
+msgctxt "#30079"
+msgid "New movies in cache — {}    •    Updated — {}"
+msgstr ""
+
+msgctxt "#30080"
+msgid "Soap4.me Favorites    +{} / −{}"
+msgstr ""
+
+msgctxt "#30081"
+msgid "Watched imported — {}    •    API requests — {}"
 msgstr ""

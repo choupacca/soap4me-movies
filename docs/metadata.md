@@ -29,7 +29,7 @@ Each list entry had 24 top-level keys and each detail had 38. They shared 23 key
 | `interests` | 1,500 populated. In 6 of 10 pairs these labels extend beyond the genres. | Treat as tags. Take genres from details. |
 | `qualities`, `4k` (catalog only) | All 103 UHD entries have `"1"` and the others have `"0"`. | Preserve the flag when merging details. The player selects a stream. |
 | `subs` | True throughout this snapshot. | No inference about languages, track count or downloads. |
-| `likes`, `liked`, `watched`, `user_rating` | Popularity and viewer-specific fields. | Exclude from static metadata. Kodi owns local play counts, favorites and resume points. |
+| `likes`, `liked`, `watched`, `user_rating` | Popularity and viewer-specific fields. | Keep outside static metadata. Use explicit `liked` and optional `watched` flags for [one-way import](architecture.md#viewer-import-and-categories). Ignore popularity and user ratings. |
 
 ### Detail-only fields
 
@@ -70,13 +70,13 @@ Kodi's [plugin loader](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a51
 
 ## Manual import sequence
 
-1. Check the source and viewer. Reuse a verified catalog for one hour. When fetching a new list, confirm the viewer again before saving it or requesting details. Retain all known films and their stable URLs. A new card already carrying a plot and cast, director and genre lists needs no detail call.
+1. Check the source and viewer. Fetch a fresh list and confirm the viewer again before saving it or requesting details. Retain all known films and their stable URLs. A new card already carrying a plot and cast, director and genre lists needs no detail call.
 2. Stage complete cards and changes alongside new sparse films. Download details sequentially with a one-second pause before each request. Require a matching ID and recognizable fields. Keep only static metadata. Commit after each success, even with empty optional fields.
 3. Recheck the family profile every ten minutes during downloads and once more after successfully fetching details. A detected mismatch invalidates downloads since the last matching check. Pause on cancellation, profile uncertainty, expired credentials, rate limits or other failures. HTTP 404 leaves that film pending while the others proceed. Resume manually. See [request counts](api.md#requests-per-action).
 4. Check for shutdown, publish prepared cards together and check again before asking Kodi to scan only this source. Scans, browsing and startup never initiate description downloads. The previous scan remains usable during a download.
 
 ### Existing library cards
 
-The full metadata test used a fresh import. Repeated sync leaves imported cards in place apart from the existing explicit title-language change. Rebuilding an empty library with this build's completed cache reuses the saved descriptions.
+The full metadata test used a fresh import. Repeated sync keeps movie identities, updates service tags and optional watched marks, and applies explicit title-language changes. Rebuilding an empty library with this build's completed cache reuses the saved descriptions.
 
 Updating legacy cards in place is deferred. Kodi's [SetMovieDetails](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/interfaces/json-rpc/schema/methods.json#L4357-L4575) accepts plot but lacks a cast parameter. The [refresh job](https://github.com/xbmc/xbmc/blob/6f3170b16c97ed2c5c25a515206b203ae2ad5c79/xbmc/video/jobs/VideoLibraryRefreshingJob.cpp#L679-L748) can delete and recreate records. The add-on does not invoke that job or edit Kodi's database.

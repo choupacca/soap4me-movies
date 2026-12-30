@@ -15,7 +15,7 @@ def build(destination):
     files = [
         "addon.xml", "main.py", "LICENSE", "resources/settings.xml",
         "movies/__init__.py", "movies/api.py", "movies/catalog.py",
-        "movies/library.py", "movies/storage.py",
+        "movies/library.py", "movies/storage.py", "movies/nodes.py", "movies/viewer.py",
     ]
     files.extend(p.relative_to(ROOT).as_posix()
                  for p in ROOT.glob("resources/language/resource.language.*/strings.po"))

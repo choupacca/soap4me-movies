@@ -57,6 +57,23 @@
         </setting>
       </group>
       <group id="3">
+        <setting id="watched" type="boolean" label="30070">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="categories" type="boolean" label="30071">
+          <level>0</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="remove_categories" type="action" label="30072">
+          <level>0</level>
+          <data>RunPlugin(plugin://plugin.video.soap4.me.movies/remove-nodes/)</data>
+          <control type="button" format="action"><close>true</close></control>
+        </setting>
+      </group>
+      <group id="4">
         <setting id="status" type="action" label="30007">
           <level>0</level>
           <data>RunPlugin(plugin://plugin.video.soap4.me.movies/status/)</data>

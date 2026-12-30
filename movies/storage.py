@@ -105,17 +105,24 @@ class Store:
             self.db.execute("UPDATE incoming SET download=NULL WHERE download IS NOT NULL")
 
     def publish(self):
+        new = updated = 0
         # Release pages as we go so SQLite can reuse them within this transaction.
         while True:
             rows = self.db.execute(
                 "SELECT i.mid, i.data, m.data FROM incoming i LEFT JOIN movies m ON m.mid=i.mid "
                 "WHERE i.ready=1 ORDER BY i.rowid LIMIT 100").fetchall()
             if not rows:
-                return
+                return new, updated
             for mid, data, old in rows:
-                if old:
+                if old is None:
+                    new += 1
+                else:
                     # Playback may have filled fields since the previous sync was paused.
-                    data = encode(merge(with_plot(json.loads(old)), with_plot(json.loads(data))))
+                    previous = with_plot(json.loads(old))
+                    merged = merge(previous, with_plot(json.loads(data)))
+                    if merged != previous:
+                        updated += 1
+                    data = encode(merged)
                 self.db.execute("DELETE FROM incoming WHERE mid=?", (mid,))
                 self.db.execute("INSERT INTO movies(mid,data) VALUES (?,?) "
                                 "ON CONFLICT(mid) DO UPDATE SET data=excluded.data", (mid, data))
@@ -130,7 +137,24 @@ class Store:
             raise Problem(30020) from None
         if version != self.db.execute("PRAGMA data_version").fetchone():
             # A different writer changed the snapshot or profile between transactions.
+            self.db.rollback()
             raise Problem(30020)
+
+    def viewer_writes(self):
+        return {mid: (movieid, tag, watched) for mid, movieid, tag, watched in
+                self.db.execute("SELECT mid,movieid,tag,watched FROM viewer_writes")}
+
+    def start_viewer_write(self, mid, movieid, updates):
+        # Kodi can commit a change even if the process never receives its reply.
+        self.db.execute("REPLACE INTO viewer_writes VALUES (?,?,?,?)",
+                        (mid, movieid, "tag" in updates, "playcount" in updates))
+        self.checkpoint()
+
+    def save_viewer_marks(self, history, completed):
+        if not self.db.in_transaction:
+            return  # Lost the writer lock during a checkpoint.
+        self.put("viewer_marks", history)
+        self.db.executemany("DELETE FROM viewer_writes WHERE mid=?", ((mid,) for mid in completed))
 
     def enrich(self, mid, movie, extra):
         enriched = merge(extra, movie)
@@ -146,6 +170,9 @@ class Store:
     def reset_catalog(self):
         self.db.execute("DELETE FROM movies")
         self.db.execute("DELETE FROM incoming")
+        self.db.execute("DELETE FROM viewer_writes")
+        self.put("viewer_marks", {})
+        self.put("last_sync", None)
         self.put("catalog", {})
         self.put("sample", {})
 
@@ -162,6 +189,8 @@ def storage(directory, write=False):
                        "mid TEXT PRIMARY KEY, data TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0, download TEXT)")
             if write:
                 db.execute("BEGIN IMMEDIATE")
+                db.execute("CREATE TABLE IF NOT EXISTS viewer_writes("
+                           "mid TEXT PRIMARY KEY, movieid INTEGER, tag INTEGER, watched INTEGER)")
                 if db.execute("PRAGMA user_version").fetchone()[0] == 0:
                     # Neither earlier schema verified the catalog before staging it.
                     if "download" not in {row[1] for row in db.execute("PRAGMA table_info(incoming)")}:
