@@ -11,7 +11,7 @@ On Kodi 22 the Google TV library reached 1,512 of 1,512 catalog entries. The tes
 
 With watched import off, both categories appeared on Google TV. Sync picked up favorites added and removed on the website and preserved resume points. Watchlist used Kodi play counts. Kodi Favourites stays manual.
 
-Check the corrected download counter, a newly scanned favorite, optional watched import and manual unwatches on the device.
+Check the corrected download counter, the sync summary in both dialogs, a newly scanned favorite, optional watched import and manual unwatches on the device.
 
 ## Next project — optional two-way sync
 

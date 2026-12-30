@@ -55,7 +55,7 @@ def changes(record, liked, watched, prior):
     return updates
 
 
-def apply(store, profile, marks, monitor, strings):
+def apply(store, profile, marks, monitor, strings, summary):
     """Return records not yet present in Kodi for a second pass after the scan."""
     path = library.source(profile)
     result = library.rpc("VideoLibrary.GetMovies", properties=FIELDS,
@@ -93,6 +93,9 @@ def apply(store, profile, marks, monitor, strings):
                     library.rpc("VideoLibrary.SetMovieDetails", movieid=movieid, **updates)
                     if "tag" in updates:
                         prior["owned"] = liked
+                        summary["added" if liked else "removed"] += 1
+                    if "playcount" in updates:
+                        summary["watched"] += 1
             if liked is not None:
                 prior["liked"] = liked
             # Unknown progress is not evidence that a positive mark was handled.

@@ -80,6 +80,17 @@ def scan(profile):
         noupdate=True, refresh=True)
 
 
+def sync_summary(result, strings):
+    lines = [
+        strings(30079).format(result["new"], result["updated"]),
+        strings(30080).format(result["added"], result["removed"]),
+        strings(30081).format(result["watched"], result["requests"]),
+    ]
+    if result["skipped"]:
+        lines.append(strings(30068).format(result["skipped"]))
+    return "\n".join(lines)
+
+
 def status(store, directory, profile, strings):
     """Report Kodi's actual scoped count, including while its scan is running."""
     catalog = store.get("catalog", {})
@@ -105,6 +116,10 @@ def status(store, directory, profile, strings):
     ]
     if xbmc.getCondVisibility("Library.IsScanningVideo"):
         lines.append(strings(30040))
+    result = store.get("last_sync")
+    if result:
+        stamp = datetime.fromtimestamp(result["at"]).strftime("%Y-%m-%d %H:%M")
+        lines.extend(["", strings(30078).format(stamp), sync_summary(result, strings)])
     return "\n".join(lines)
 
 

@@ -105,17 +105,24 @@ class Store:
             self.db.execute("UPDATE incoming SET download=NULL WHERE download IS NOT NULL")
 
     def publish(self):
+        new = updated = 0
         # Release pages as we go so SQLite can reuse them within this transaction.
         while True:
             rows = self.db.execute(
                 "SELECT i.mid, i.data, m.data FROM incoming i LEFT JOIN movies m ON m.mid=i.mid "
                 "WHERE i.ready=1 ORDER BY i.rowid LIMIT 100").fetchall()
             if not rows:
-                return
+                return new, updated
             for mid, data, old in rows:
-                if old:
+                if old is None:
+                    new += 1
+                else:
                     # Playback may have filled fields since the previous sync was paused.
-                    data = encode(merge(with_plot(json.loads(old)), with_plot(json.loads(data))))
+                    previous = with_plot(json.loads(old))
+                    merged = merge(previous, with_plot(json.loads(data)))
+                    if merged != previous:
+                        updated += 1
+                    data = encode(merged)
                 self.db.execute("DELETE FROM incoming WHERE mid=?", (mid,))
                 self.db.execute("INSERT INTO movies(mid,data) VALUES (?,?) "
                                 "ON CONFLICT(mid) DO UPDATE SET data=excluded.data", (mid, data))
@@ -147,6 +154,7 @@ class Store:
         self.db.execute("DELETE FROM movies")
         self.db.execute("DELETE FROM incoming")
         self.put("viewer_marks", {})
+        self.put("last_sync", None)
         self.put("catalog", {})
         self.put("sample", {})
 

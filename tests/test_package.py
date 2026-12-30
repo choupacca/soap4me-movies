@@ -15,7 +15,7 @@ class PackagingTests(unittest.TestCase):
         settings = ET.parse(build.ROOT / "resources/settings.xml")
         labels = {item.attrib["label"] for item in settings.iter() if "label" in item.attrib}
         labels.update(str(i) for i in range(30000, 30050))
-        labels.update(str(i) for i in range(30064, 30077))
+        labels.update(str(i) for i in range(30064, 30082))
         for language in ("en_gb", "ru_ru"):
             po = build.ROOT / "resources/language" / ("resource.language." + language) / "strings.po"
             data = po.read_text(encoding="utf-8")

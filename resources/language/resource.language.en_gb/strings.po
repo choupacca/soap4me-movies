@@ -256,3 +256,23 @@ msgstr ""
 msgctxt "#30076"
 msgid "Scan completion not detected. Sync again after the scan to finish importing marks."
 msgstr ""
+
+msgctxt "#30077"
+msgid "Soap4.me Movies — Sync results"
+msgstr ""
+
+msgctxt "#30078"
+msgid "Last sync — {}"
+msgstr ""
+
+msgctxt "#30079"
+msgid "New movies in cache — {}    •    Updated — {}"
+msgstr ""
+
+msgctxt "#30080"
+msgid "Soap4.me Favorites    +{} / −{}"
+msgstr ""
+
+msgctxt "#30081"
+msgid "Watched imported — {}    •    API requests — {}"
+msgstr ""

@@ -577,7 +577,7 @@ class PluginTests(unittest.TestCase):
             30034: "size {:.2f}", 30035: "updated {}", 30040: "scanning"
         }.get(n, str(n))
         self.run_url(ROOT + "status/")
-        text = self.dialog.ok.call_args.args[1]
+        text = self.dialog.textviewer.call_args.args[1]
         stamp = datetime.fromtimestamp(self.clock - 120).strftime("%Y-%m-%d %H:%M")
         size = (self.directory / "movies.db").stat().st_size / (1024 * 1024)
         self.assertEqual(text.splitlines(), ["profile Viewer", "catalog 20    •    Kodi 4",
@@ -589,15 +589,15 @@ class PluginTests(unittest.TestCase):
 
     def test_status_is_offline_before_login_and_handles_rpc_error(self):
         self.run_url(ROOT + "status/")
-        self.assertTrue(self.dialog.ok.called)
+        self.assertTrue(self.dialog.textviewer.called)
         self.assertEqual(self.requests, [])
         self.assertEqual(self.calls, [])
-        self.dialog.ok.reset_mock()
+        self.dialog.textviewer.reset_mock()
         self.select()
         kodi.executeJSONRPC = Mock(return_value='{"error":{"code":-32601}}')
         self.addon.getLocalizedString.side_effect = lambda n: "{}" if n == 30033 else str(n)
         self.run_url(ROOT + "status/")
-        self.assertIn("30039", self.dialog.ok.call_args.args[1])
+        self.assertIn("30039", self.dialog.textviewer.call_args.args[1])
         self.assertEqual(len(self.requests), 2)
         self.credentials["login"] = "other"
         self.run_url(ROOT + "status/")
@@ -787,7 +787,7 @@ class PluginTests(unittest.TestCase):
 
     def test_detail_progress_excludes_catalog_only_changes(self):
         self.import_setup()
-        old = [film(n) for n in range(4, 47)]
+        old = [dict(film(n), liked=False) for n in range(4, 47)]
         self.run_url(ROOT + "sync/", FAMILY, old, FAMILY)
         self.progress.create.assert_not_called()
         refreshed = [dict(row, imdb_votes=13) for row in old]
@@ -800,6 +800,8 @@ class PluginTests(unittest.TestCase):
                          ["family", "movies", "family", "1", "2", "3", "family"])
         self.assertEqual(len(self.movies()), 46)
         self.assertEqual(self.movies()["4"]["imdb"][1], 13)
+        self.assertEqual(self.state("last_sync"), dict(at=self.clock, new=3, updated=43,
+                         added=0, removed=0, watched=0, skipped=0, requests=7))
 
     def test_cancelled_detail_import_resumes_after_expiry_and_reorder(self):
         self.import_setup()
@@ -848,7 +850,9 @@ class PluginTests(unittest.TestCase):
         self.import_setup()
         self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[0],
                      (404, {}, {}), self.details[2], FAMILY)
-        self.error(30068)
+        self.assertIn("30068", self.dialog.ok.call_args.args[1])
+        self.assertEqual(self.state("last_sync")["skipped"], 1)
+        self.assertEqual(self.state("last_sync")["new"], 2)
         self.assertEqual([call.args[0] for call in self.progress.update.call_args_list], [33, 66, 100])
         self.assertEqual(set(self.movies()), {"1", "3"})
         self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[1], FAMILY)
@@ -1209,6 +1213,63 @@ class PluginTests(unittest.TestCase):
     def updates(self):
         return [args for method, args in self.calls if method == "VideoLibrary.SetMovieDetails"]
 
+    def test_summary_combines_both_passes_and_reuses_localized_counts_in_status(self):
+        self.sync([dict(film(1), liked=False)])
+        self.records = [self.local_record()]
+        self.addon.getSettingBool.side_effect = lambda name: name == "watched"
+        self.addon.getLocalizedString.side_effect = lambda n: {
+            30077: "Results", 30078: "Last sync {}", 30079: "new {} updated {}",
+            30080: "+{} -{}", 30081: "watched {} requests {}"
+        }.get(n, str(n))
+        def finished():
+            self.records.append(self.local_record(2, resume={"position": 123}))
+            return True
+        with patch.object(main.viewer.ScanMonitor, "wait", side_effect=finished):
+            self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
+        lines = "new 1 updated 0\n+2 -0\nwatched 1 requests 3"
+        self.dialog.ok.assert_called_with("Results", lines)
+        self.run_url(ROOT + "status/")
+        status = self.dialog.textviewer.call_args.args[1]
+        self.assertIn("Last sync ", status)
+        self.assertTrue(status.endswith(lines))
+        self.assertEqual(len(self.requests), 8)
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False), film(2)], FAMILY)
+        self.dialog.ok.assert_called_with("Results", "new 0 updated 0\n+0 -1\nwatched 0 requests 3")
+        self.run_url(ROOT + "sync/", FAMILY, [dict(film(1), liked=False), film(2)], FAMILY)
+        self.dialog.ok.assert_called_with("Results", "new 0 updated 0\n+0 -0\nwatched 0 requests 3")
+
+    def test_summary_counts_only_successful_changes_and_includes_login(self):
+        self.import_setup()
+        self.records = [self.local_record(tag=[main.viewer.TAG]), self.local_record(2)]
+        with storage(self.directory, write=True) as db:
+            db.put("session", None)
+        self.run_url(ROOT + "sync/", LOGIN, FAMILY, MOVIES[:2], FAMILY)
+        self.assertEqual(self.state("last_sync"), dict(at=self.clock, new=2, updated=0,
+                         added=1, removed=0, watched=0, skipped=0, requests=4))
+        self.run_url(ROOT + "sync/", FAMILY, [dict(row, liked=False) for row in MOVIES[:2]], FAMILY)
+        self.assertEqual(self.state("last_sync")["removed"], 1)
+        self.assertIn(main.viewer.TAG, self.records[0]["tag"])
+
+    def test_failed_cancelled_or_stale_sync_preserves_summary_and_profile_reset_clears_it(self):
+        self.import_setup()
+        row = dict(film(1), liked=False)
+        self.run_url(ROOT + "sync/", FAMILY, [row], FAMILY)
+        previous = self.state("last_sync")
+        self.assertEqual(previous["new"], 1)
+        self.clock += 60
+        self.run_url(ROOT + "sync/", TimeoutError())
+        self.assertEqual(self.state("last_sync"), previous)
+        self.progress.iscanceled.return_value = True
+        self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY)
+        self.error(30066)
+        self.assertEqual(self.state("last_sync"), previous)
+        with patch.object(main.viewer.ScanMonitor, "wait", return_value=False):
+            self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
+        self.assertEqual(self.state("last_sync"), previous)
+        self.dialog.select.return_value = 1
+        self.run_url(ROOT + "profile/", SELECTED)
+        self.assertIsNone(self.state("last_sync"))
+
     def test_existing_movies_one_way_import_and_immediate_refresh(self):
         self.sync(MOVIES[:3])
         self.addon.getSettingBool.side_effect = lambda name: name == "watched"
@@ -1302,6 +1363,8 @@ class PluginTests(unittest.TestCase):
         with patch.object(main.viewer.ScanMonitor, "wait", side_effect=finished):
             self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
         self.assertEqual(len(self.updates()), 2)
+        self.assertEqual(self.state("last_sync"), dict(at=self.clock, new=2, updated=0,
+                         added=2, removed=0, watched=2, skipped=0, requests=3))
         self.assertEqual(len(self.requests), 5)
         self.assertTrue(all(rec["playcount"] == 1 for rec in self.records))
         self.assertFalse(any("liked" in m or "watched" in m for m in self.movies().values()))
@@ -1317,6 +1380,8 @@ class PluginTests(unittest.TestCase):
         with patch.object(main.viewer.ScanMonitor, "wait", side_effect=finished):
             self.run_url(ROOT + "sync/", FAMILY, [film(1)], FAMILY)
         self.assertFalse(self.updates())
+        self.assertIsNone(self.state("last_sync"))
+        self.dialog.ok.assert_not_called()
 
     def test_video_scan_observer_ignores_music_and_exits_on_abort(self):
         monitor = main.viewer.ScanMonitor()
@@ -1339,6 +1404,7 @@ class PluginTests(unittest.TestCase):
         self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)
         self.error(30018)
         self.assertEqual(set(self.state("viewer_marks")), {"1"})
+        self.assertIsNone(self.state("last_sync"))
         kodi.executeJSONRPC = self.rpc
         self.calls.clear()
         self.run_url(ROOT + "sync/", FAMILY, MOVIES[:2], FAMILY)

@@ -223,7 +223,7 @@ def main(argv):
             if status:
                 if profile and profile["account"] != account_id(login):
                     raise Problem(30017)
-                xbmcgui.Dialog().ok(strings(30007), library.status(store, directory, profile, strings))
+                xbmcgui.Dialog().textviewer(strings(30007), library.status(store, directory, profile, strings))
                 return
 
             agent = f"Kodi: {addon.getAddonInfo('id')} v{addon.getAddonInfo('version')}"
@@ -251,7 +251,9 @@ def main(argv):
                     raise Problem(30066)
                 if account_id(addon.getSettingString("login").strip()) != profile["account"]:
                     raise Problem(30017)
-                store.publish()
+                new, updated = store.publish()
+                summary = dict(new=new, updated=updated, added=0, removed=0, watched=0,
+                               requests=client.requests, skipped=skipped)
                 if not store.count():
                     raise Problem(30067)
                 if existing and store.get("russian") != russian:
@@ -265,7 +267,7 @@ def main(argv):
                          for mid, (liked, watched) in marks.items()
                          if liked is not None or (import_watched and watched is not None)}
                 if marks and existing:
-                    marks = viewer.apply(store, profile, marks, monitor, strings)
+                    marks = viewer.apply(store, profile, marks, monitor, strings, summary)
                 # Kodi creates IDs asynchronously. Wait only for new positive marks.
                 pending = {mid: pair for mid, pair in marks.items()
                            if any(pair) and store.movie(mid)}
@@ -299,22 +301,29 @@ def main(argv):
             library.scan(profile)
             elapsed = int(1000 * (time.monotonic() - started))
             log(f"sync queued={total} existing={existing} api_requests={client.requests} ms={elapsed}")
-            if skipped:
-                xbmcgui.Dialog().ok(NAME, strings(30068).format(skipped))
+            xbmcgui.Dialog().notification(NAME, strings(30024).format(total))
             if warning:
                 xbmcgui.Dialog().ok(NAME, strings(warning) + " " + strings(30025))
-            xbmcgui.Dialog().notification(NAME, strings(30024).format(total))
+                return
             if observer and not observer.wait():
                 if not observer.abortRequested():
+                    if skipped:
+                        xbmcgui.Dialog().ok(NAME, strings(30068).format(skipped))
                     xbmcgui.Dialog().notification(NAME, strings(30076))
                 return
-            if observer:
-                # No network requests or writer lock while Kodi scans.
-                with storage(directory, write=True) as store:
-                    if (store.get("sync_id") == generation and store.get("profile") == profile
-                            and store.get("verified") and not observer.abortRequested()
-                            and account_id(addon.getSettingString("login").strip()) == profile["account"]):
-                        viewer.apply(store, profile, pending, observer, strings)
+            # A newer sync or a profile change can supersede this run during the scan.
+            with storage(directory, write=True) as store:
+                if (store.get("sync_id") != generation or store.get("profile") != profile
+                        or not store.get("verified") or monitor.abortRequested()
+                        or account_id(addon.getSettingString("login").strip()) != profile["account"]):
+                    return
+                if observer:
+                    viewer.apply(store, profile, pending, observer, strings, summary)
+                if monitor.abortRequested():
+                    return
+                summary["at"] = time.time()
+                store.put("last_sync", summary)
+            xbmcgui.Dialog().ok(strings(30077), library.sync_summary(summary, strings))
     except Exception as exc:
         code = exc.args[0] if isinstance(exc, Problem) else 30026
         log(f"failed code={code}")
