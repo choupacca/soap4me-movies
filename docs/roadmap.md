@@ -4,12 +4,14 @@
 
 On Kodi 22 the Google TV library reached 1,512 of 1,512 catalog entries. The tester confirmed plots, cast, first-film set posters, incremental additions, Recently added and preservation of playback progress. See [device results](testing.md#reported-on-google-tv) and the [review brief](review.md).
 
-- Check cancellation and manual resume during a future device import. Verify favorites and watched flags separately when convenient.
+- Check cancellation and manual resume during a future device import.
 - Track the isolated ISA error for ID 1488. Keep unavailable films in the library. Avoid automatic stream probes or retries.
 
 ## PR #2 — one-way viewer import
 
-Refresh the list on every manual sync. Import service favorites, optional watched marks and two Soap4.me movie categories. Verify category visibility, existing records, newly scanned records and manual unwatches on Google TV. Keep Kodi Favourites manual.
+With watched import off, both categories appeared on Google TV. Sync picked up favorites added and removed on the website and preserved resume points. Watchlist used Kodi play counts. Kodi Favourites stays manual.
+
+Check the corrected download counter, a newly scanned favorite, optional watched import and manual unwatches on the device.
 
 ## Next project — optional two-way sync
 

@@ -4,7 +4,7 @@ Import the Soap4.me movie catalog into Kodi 22 and play movies from the regular 
 
 **0.2.0~beta.1** (GitHub pre-release `v0.2.0-beta.1`) · `plugin.video.soap4.me.movies` · [MIT](LICENSE)
 
-**Original catalog build tested on Google TV with Kodi 22.** The library reached 1,512 of 1,512 catalog entries. The add-on database used 7.32 MiB, excluding Kodi's own databases and artwork. A later manual sync added new movies to **Recently added** and preserved playback progress. See [device results and limitations](docs/testing.md#reported-on-google-tv).
+**Tested on a Sony XR-55X90K with Google TV and Kodi 22.** The original catalog build imported all 1,512 movies in the test catalog. The add-on database used 7.32 MiB, excluding Kodi's own databases and artwork. A later manual sync added new movies to **Recently added** and preserved playback progress. See [device results and limitations](docs/testing.md#reported-on-google-tv).
 
 ## Install or update
 
@@ -22,7 +22,7 @@ To update the full metadata build, install the ZIP over the existing add-on and 
 3. Open **Movies → Titles**. New entries appear in Kodi's **Recently added** according to their local import date. Repeating the sync keeps the same URLs and leaves missing films in the library.
 4. Open **Settings → Add-on status** inside the add-on to see the last confirmed profile, current catalog count, imported count for this source, local database size and last successful catalog fetch in local time. No Soap4.me requests are made for this dialog.
 
-Each manual sync fetches a fresh catalog, including viewer flags. With a valid session and no new films, this costs three API requests. It requests details only for new movies and unfinished downloads. You can rebuild an empty library from the same add-on cache without re-downloading completed descriptions. Playback requests a fresh stream. The add-on never stores stream links or server resume points.
+Each manual sync fetches a fresh catalog, including viewer flags. With a valid session and no new films, this costs three API requests. It requests details only for new movies and unfinished downloads. The download counter tracks the detail requests still needed at the start of this run. Changes supplied by the catalog itself do not count. You can rebuild an empty library from the same add-on cache without re-downloading completed descriptions. Playback requests a fresh stream. The add-on never stores stream links or server resume points.
 
 Sync checks the family profile before and after fetching the catalog. If the second check fails, the new list is discarded. After downloading descriptions, sync checks the family profile again before showing the new cards to Kodi. If the check times out, run sync again to verify and reuse the saved work. If the profile changed, restore it and run sync again. Only descriptions from the last unconfirmed interval need downloading again.
 
@@ -45,7 +45,7 @@ Category creation defaults to on. **Remove Soap4.me categories and disable creat
 - Changes on the service appear on the next successful manual sync. Leave Kodi running through the scan. If interrupted, sync again to apply missing marks.
 - The add-on retains films that disappear from the catalog. A card can remain visible even if the stream is unavailable. The status counts can diverge.
 - Existing cards from the catalog-only trial keep their original metadata. For a fresh import use an empty test library with its own add-on data. Avoid deleting a working library.
-- No favorites, history or resume positions are uploaded. Server resume positions are ignored. The new categories and viewer import have offline coverage only.
+- No favorites, history or resume positions are uploaded. Server resume positions are ignored. On Google TV, beta 1 passed checks for both categories, favorite changes and local resume points. Optional watched import has offline coverage only.
 
 ## Playback
 

@@ -115,14 +115,13 @@ def download_details(client, store, profile, strings, monitor):
     if not pending:
         return 0
     store.checkpoint()
-    total = store.batch_size()
+    total = len(pending)
     skipped = 0
     checked = time.monotonic()
     progress = xbmcgui.DialogProgress()
-    progress.create(NAME, strings(30064).format(len(pending)))
+    progress.create(NAME, strings(30064).format(total))
     try:
-        for index, mid in enumerate(pending, total - len(pending)):
-            progress.update(100 * index // total, strings(30065).format(index, total))
+        for index, mid in enumerate(pending, 1):
             if progress.iscanceled() or monitor.waitForAbort(1) or progress.iscanceled():
                 raise Problem(30066)
             if time.time() >= client.until:
@@ -137,12 +136,13 @@ def download_details(client, store, profile, strings, monitor):
                     raise
                 # A film can disappear between the catalog and its detail request.
                 skipped += 1
-                continue
-            store.finish(mid, detail_metadata(mid, detail))
-            store.checkpoint()
+            else:
+                store.finish(mid, detail_metadata(mid, detail))
+                store.checkpoint()
+            progress.update(100 * index // total, strings(30065).format(index, total))
         if monitor.abortRequested() or progress.iscanceled():
             raise Problem(30066)
-        if skipped < len(pending):
+        if skipped < total:
             if time.time() >= client.until:
                 raise Problem(30069)
             verify_profile(client, store, profile)

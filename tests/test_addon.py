@@ -720,6 +720,9 @@ class PluginTests(unittest.TestCase):
     def import_setup(self):
         self.select()
         self.path = library.source(self.state("profile"))
+        self.addon.getLocalizedString.side_effect = lambda key: {
+            30064: "Downloading {}", 30065: "{} of {}"
+        }.get(key, str(key))
         self.progress = Mock()
         main.xbmcgui.DialogProgress.return_value = self.progress
         self.progress.iscanceled.return_value = False
@@ -782,6 +785,22 @@ class PluginTests(unittest.TestCase):
         self.run_url(self.path + "?id=1", FAMILY, dict(DETAIL, stream_url=STREAM + "-fresh"))
         self.assertEqual(main.xbmcplugin.setResolvedUrl.call_args.args[2].path, STREAM + "-fresh")
 
+    def test_detail_progress_excludes_catalog_only_changes(self):
+        self.import_setup()
+        old = [film(n) for n in range(4, 47)]
+        self.run_url(ROOT + "sync/", FAMILY, old, FAMILY)
+        self.progress.create.assert_not_called()
+        refreshed = [dict(row, imdb_votes=13) for row in old]
+        self.requests.clear()
+        self.run_url(ROOT + "sync/", FAMILY, refreshed + self.rows, FAMILY, *self.details, FAMILY)
+        self.progress.create.assert_called_once_with(main.NAME, "Downloading 3")
+        self.assertEqual([call.args for call in self.progress.update.call_args_list],
+                         [(33, "1 of 3"), (66, "2 of 3"), (100, "3 of 3")])
+        self.assertEqual([r.full_url.split("/")[-2] for r in self.requests],
+                         ["family", "movies", "family", "1", "2", "3", "family"])
+        self.assertEqual(len(self.movies()), 46)
+        self.assertEqual(self.movies()["4"]["imdb"][1], 13)
+
     def test_cancelled_detail_import_resumes_after_expiry_and_reorder(self):
         self.import_setup()
         self.progress.iscanceled.side_effect = [False, False, True]
@@ -795,8 +814,10 @@ class PluginTests(unittest.TestCase):
         self.run_url(self.path)
         main.xbmcplugin.addDirectoryItem.assert_not_called()
         self.progress.iscanceled.side_effect = None
+        self.progress.update.reset_mock()
         self.clock += 3600
         self.run_url(ROOT + "sync/", FAMILY, [self.rows[2], self.rows[0]], FAMILY, self.details[2], FAMILY)
+        self.progress.update.assert_called_once_with(100, "1 of 1")
         self.assertEqual(set(self.movies()), {"1", "3"})
         self.assertEqual(len(self.requests), 11)
         self.assertTrue(self.requests[-2].full_url.endswith("/description/3/"))
@@ -828,6 +849,7 @@ class PluginTests(unittest.TestCase):
         self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[0],
                      (404, {}, {}), self.details[2], FAMILY)
         self.error(30068)
+        self.assertEqual([call.args[0] for call in self.progress.update.call_args_list], [33, 66, 100])
         self.assertEqual(set(self.movies()), {"1", "3"})
         self.run_url(ROOT + "sync/", FAMILY, self.rows, FAMILY, self.details[1], FAMILY)
         self.assertEqual(len(self.movies()), 3)

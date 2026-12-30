@@ -19,6 +19,8 @@ Regression tests cover profile changes during short and long imports, resuming a
 
 An offline migration check used temporary databases produced by both earlier builds. The `c9f056c` run left a ready description after a profile mismatch. The `d4c80ad` run retained an unverified catalog title. The updated build refetched the list, excluded the other viewer's values and preserved the original source in both cases. Tests also cover a completed import with no pending rows, a timeout immediately after a catalog refresh and a second cancellation after upgrading.
 
+An offline regression changes the vote count on 43 cached movies and adds three films that need descriptions. The download dialog counts only those three requests and reaches 100% after the third. The test also checks all 46 cached cards and the seven requests for the sync, including the catalog and profile checks.
+
 ## Synthetic load
 
 The benchmark generates UTF-8 titles, a plot, ten actors, director, genres, poster URL and ratings for each film. With a confirmed session it times JSON decoding, normalization, storage and publication, then iterates the cached rows. An immediate repeat fetches the same list again. Both runs include profile checks before and after each catalog. All measurements below are from one development machine.
@@ -45,6 +47,12 @@ A separate offline check used the ten matching detail responses with their catal
 
 ## Reported on Google TV
 
+### 0.2.0 beta 1 on Kodi 22
+
+The tester used a **Sony XR-55X90K** running Google TV with Kodi 22, kept the existing library and left **Import watched marks** off. Manual sync added three films and preserved existing resume points. Both Soap4.me categories appeared. Adding and removing a favorite on the website was reflected in Kodi after sync. Watchlist showed favorites with zero local plays. Marking one as watched in Kodi removed it from Watchlist and kept it in Favorites.
+
+The tester recalled a progress total of about 46. The published beta included catalog-only changes in that total. The exact changes on this device are unknown. The corrected counter has offline coverage only. Watched import with the setting enabled still needs a device check.
+
 ### Full metadata build on Kodi 22
 
 The tester used the ZIP built from `27efe08`. These are manual observations from one installation. The subsequent packaging safeguard, session-expiry message and review fixes have offline coverage only.
@@ -61,7 +69,7 @@ The tester used the ZIP built from `27efe08`. These are manual observations from
 
 ID 1488 was absent from the earlier 1,510-film snapshot. The tester could not find it on the website. The cause of the playback error remains unknown. The import does not probe stream availability. There is no evidence here to identify a specific codec, publication state or server fault.
 
-**Still open on device.** Cancellation and manual resume passed offline tests only. The report confirmed playback progress. Preservation of favorites and watched flags was not separately reported. The checks below are a repeatable test plan, including cases beyond this run.
+**Still open on device.** Cancellation and manual resume passed offline tests only. This earlier report did not cover favorites or watched flags.
 
 ### Earlier builds
 
@@ -74,7 +82,7 @@ The earlier catalog-only build imported 1,510 movies in 104 seconds. The add-on 
 ## Full-catalog acceptance on Kodi 22
 
 1. Use a clean test library and fresh add-on data. Confirm the profile and record **Add-on status**. Keep input credentials and personal information out of test reports.
-2. Run **Sync all movies to the library**. Cancel after a few successful downloads. Run sync again. Check the progress counter resumes and the initial scan starts only after preparation. Time download and scan separately. Inspect one movie with and without UHD and check status after the scanner stops.
+2. Run **Sync all movies to the library**. Cancel after a few successful downloads. Run sync again. Check that the counter covers only the remaining detail requests and the initial scan starts only after preparation. Time download and scan separately. Inspect one movie with and without UHD and check status after the scanner stops.
 3. Start a movie, stop after several minutes, add a favorite and mark another watched locally. Sync again within an hour. Confirm stable counts, local favorites, watch status, positions and Recently added dates. Try a language change separately. The add-on must not send personal marks or positions.
 4. On the next manual refresh, check for new entries and the new fetch timestamp. Absent IDs stay in Kodi. Check continued library browsing during a network outage. Avoid deliberately triggering server rate limits.
 5. Check Adaptive, Ask quality and Kodi native on the same movies. Compare startup time, resolution, codec, seek, audio, subtitles and resume. Check one resolution cap. A global ISA limit may be stricter.
